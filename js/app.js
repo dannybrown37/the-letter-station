@@ -14,6 +14,8 @@ import { lineUp } from "./lineup.js";
 import { shopping } from "./shopping.js";
 import { pancake } from "./pancake.js";
 import { bike } from "./bike.js";
+import { tycoon } from "./tycoon.js";
+import { capitals } from "./capitals.js";
 
 const byName = (a, b) => a.name.localeCompare(b.name);
 const STORES_AZ = [...STORES].sort(byName);
@@ -252,11 +254,13 @@ const GAMES = [
   { id: "shopping", label: "Shopping Trip", emoji: "🧺", color: "#4c9a2a", run: () => shopping(kit()) },
   { id: "pancake", label: "Pancake Flip", emoji: "🥞", color: "#e0902a", run: () => pancake(kit()) },
   { id: "bike", label: "Bike Ride", emoji: "🚲", color: "#3466d6", run: () => bike(kit()) },
+  { id: "tycoon", label: "Store Tycoon", emoji: "🏪", color: "#2e9e6b", run: () => tycoon(kit()) },
+  { id: "capitals", label: "Capitals", emoji: "🏛️", color: "#7a5cc7", run: () => capitals(kit()) },
 ];
 
 // Shared helpers for the games that live in their own modules.
 function kit() {
-  return { h, svg, screen, say, speak, celebrate, boop, tone, confetti, stateMap, strip, sayButton, brandText, COLORS, store, audio: () => (audio ??= new AudioContext()) };
+  return { h, svg, screen, say, speak, celebrate, boop, tone, confetti, stateMap, strip, sayButton, brandText, COLORS, store, choiceButtons, streakLine, nextButton, audio: () => (audio ??= new AudioContext()) };
 }
 
 function home() {
