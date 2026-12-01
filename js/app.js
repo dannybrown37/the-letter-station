@@ -13,6 +13,7 @@ import { spotter } from "./spotter.js";
 import { lineUp } from "./lineup.js";
 import { shopping } from "./shopping.js";
 import { pancake } from "./pancake.js";
+import { bike } from "./bike.js";
 import { tycoon } from "./tycoon.js";
 import { capitals } from "./capitals.js";
 
@@ -252,6 +253,7 @@ const GAMES = [
   { id: "lineUp", label: "ABC Line Up", emoji: "🔠", color: "#c75b2a", run: () => lineUp(kit()) },
   { id: "shopping", label: "Shopping Trip", emoji: "🧺", color: "#4c9a2a", run: () => shopping(kit()) },
   { id: "pancake", label: "Pancake Flip", emoji: "🥞", color: "#e0902a", run: () => pancake(kit()) },
+  { id: "bike", label: "Bike Ride", emoji: "🚲", color: "#3466d6", run: () => bike(kit()) },
   { id: "tycoon", label: "Store Tycoon", emoji: "🏪", color: "#2e9e6b", run: () => tycoon(kit()) },
   { id: "capitals", label: "Capitals", emoji: "🏛️", color: "#7a5cc7", run: () => capitals(kit()) },
 ];
