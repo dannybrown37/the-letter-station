@@ -54,23 +54,37 @@ export function moneyWords(cents) {
   return `${part(d, "dollar")} and ${part(c, "cent")}`;
 }
 
-export const NEW_TYCOON = { name: "", cash: 0, level: 0, states: [], served: 0 };
+export const NEW_TYCOON = { name: "", cash: 0, level: 0, states: [], storeNames: {}, served: 0 };
+const cleanName = (raw) => (typeof raw === "string" ? raw.trim().slice(0, 20) : "");
 const count = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
 
 export function loadTycoon(raw) {
   const t = raw && typeof raw === "object" ? raw : {};
+  const states = Array.isArray(t.states) ? [...new Set(t.states.filter((c) => c in STATES))] : [];
+  const names = t.storeNames && typeof t.storeNames === "object" && !Array.isArray(t.storeNames) ? t.storeNames : {};
+  const storeNames = {};
+  for (const c of states) if (cleanName(names[c])) storeNames[c] = cleanName(names[c]);
   return {
-    name: typeof t.name === "string" ? t.name.trim().slice(0, 20) : "",
+    name: cleanName(t.name),
     cash: count(t.cash),
     level: Number.isInteger(t.level) && t.level >= 0 && t.level < LEVELS.length ? t.level : 0,
-    states: Array.isArray(t.states) ? [...new Set(t.states.filter((c) => c in STATES))] : [],
+    states,
+    storeNames,
     served: count(t.served),
   };
 }
 
 export function renameStore(t, raw) {
-  const name = typeof raw === "string" ? raw.trim().slice(0, 20) : "";
+  const name = cleanName(raw);
   return name ? { ...t, name } : null;
+}
+
+export const storeName = (t, code) => t.storeNames[code] || `${t.name || "My Store"} ${STATES[code]}`;
+
+export function renameBranch(t, code, raw) {
+  const name = cleanName(raw);
+  if (!name || !t.states.includes(code)) return null;
+  return { ...t, storeNames: { ...t.storeNames, [code]: name } };
 }
 
 export const chainBonus = (t) => Math.max(0, t.states.length - 1) * LEVELS[t.level].bonus;
@@ -83,8 +97,9 @@ export function upgrade(t) {
   return { ...t, cash: t.cash - cost, level: t.level + 1 };
 }
 
-export function openStore(t, code) {
+export function openStore(t, code, rawName) {
   const cost = openCost(t.states.length);
-  if (!(code in STATES) || t.states.includes(code) || t.cash < cost) return null;
-  return { ...t, cash: t.cash - cost, states: [...t.states, code] };
+  const name = cleanName(rawName);
+  if (!name || !(code in STATES) || t.states.includes(code) || t.cash < cost) return null;
+  return { ...t, cash: t.cash - cost, states: [...t.states, code], storeNames: { ...t.storeNames, [code]: name } };
 }

@@ -1,7 +1,7 @@
 import { STATES } from "./data.js";
 import { pick } from "./logic.js";
 import {
-  LEVELS, makeOrder, moneyChoices, money, moneyWords, loadTycoon, serve, upgrade, openStore, openCost, renameStore, chainBonus,
+  LEVELS, makeOrder, moneyChoices, money, moneyWords, loadTycoon, serve, upgrade, openStore, openCost, renameStore, renameBranch, storeName, chainBonus,
 } from "./tycoon-logic.js";
 
 const CSS = `
@@ -15,6 +15,12 @@ const CSS = `
 .ty-edit { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .ty-edit .ty-name { min-width: 0; }
 .ty-edit button { min-height: 52px; padding: 0 14px; border-radius: 12px; background: var(--green); color: #fff; font-weight: 900; }
+.ty-step-name { display: grid; gap: 10px; }
+.ty-step-name .ty-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ty-step-name .ty-btns button { height: 52px; margin: 0; border-radius: 12px; font-weight: 900; }
+.ty-step-name .ty-ok { background: var(--green); color: #fff; }
+.ty-here { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 900; font-size: 1.1rem; min-height: 28px; }
+.ty-here button { min-height: 48px; min-width: 48px; border-radius: 12px; }
 .ty-bonus { text-align: center; font-size: 1.2rem; font-weight: 900; color: var(--yellow); margin-top: 8px; }
 .ty-cash { margin-left: auto; text-align: right; font-size: 1.4rem; font-weight: 900; color: var(--green); }
 .ty-cash small { display: block; font-size: .8rem; color: var(--muted); font-weight: 700; }
@@ -45,6 +51,7 @@ function addStyle() {
 }
 
 const save = (next) => { t = next; ui.store.set(KEY, t); };
+const suggest = (base, code) => { const n = storeName(base, code); return n.length <= 20 ? n : STATES[code]; };
 const shopName = () => t.name || "My Store";
 
 export function tycoon(kit) {
@@ -90,22 +97,56 @@ function nameEditor() {
   return row;
 }
 
+function nameStep({ title, start, okLabel, onOk, onCancel }) {
+  const { h, speak } = ui;
+  const input = h("input", { class: "ty-name answer", type: "text", maxlength: "20", autocomplete: "off",
+    autocapitalize: "words", spellcheck: "false", "aria-label": "Store name",
+    onkeydown: (e) => { if (e.key === "Enter") ok(); } });
+  input.value = start.slice(0, 20);
+  function ok() {
+    const raw = input.value;
+    if (!raw.trim()) { speak("Your store needs a name! Type one in."); input.focus(); return; }
+    onOk(raw);
+  }
+  requestAnimationFrame(() => { input.focus(); input.select(); });
+  return h("div", { class: "ty-step-name" },
+    h("div", { class: "prompt" }, title),
+    input,
+    h("div", { class: "ty-btns" },
+      h("button", { class: "say", onclick: onCancel }, "↩️ Back"),
+      h("button", { class: "ty-ok", onclick: ok }, okLabel)));
+}
+
 function setup() {
   const { h, screen, say, stateMap } = ui;
   const input = h("input", { class: "ty-name answer", type: "text", maxlength: "20", placeholder: "My Store", autocomplete: "off", autocapitalize: "words", spellcheck: "false" });
   input.value = t.name;
+  const mapBox = h("div");
   const pickState = (code) => {
-    save(openStore({ ...t, name: input.value.trim().slice(0, 20) }, code));
-    say(`${shopName()} is open in ${STATES[code]}! Here comes your first customer.`);
-    counter(false);
+    const shop = input.value.trim().slice(0, 20);
+    const base = { ...t, name: shop };
+    mapBox.replaceChildren(nameStep({
+      title: `Name your store in ${STATES[code]}!`,
+      start: suggest(base, code),
+      okLabel: "✅ Open",
+      onCancel: drawMap,
+      onOk: (raw) => {
+        save(openStore(base, code, raw));
+        say(`${storeName(t, code)} is open in ${STATES[code]}! Here comes your first customer.`);
+        counter(false);
+      },
+    }));
+    say(`What will you call your store in ${STATES[code]}?`);
   };
+  const drawMap = () => mapBox.replaceChildren(stateMap(() => null, { onTap: pickState }));
+  drawMap();
   screen(TITLE,
     h("div", { class: "card compact" },
       h("div", { class: "prompt" }, "Start your own store!"),
-      h("div", { class: "sub" }, "1. Name it"),
+      h("div", { class: "sub" }, "1. Name your company"),
       input,
       h("div", { class: "sub", style: { marginTop: "10px" } }, "2. Tap a state to open your first store"),
-      stateMap(() => null, { onTap: pickState })));
+      mapBox));
   say("Start your own store! Give it a name, then tap a state to open it.");
 }
 
@@ -191,19 +232,51 @@ function manage() {
   const mapBox = h("div");
   const drawMap = () => mapBox.replaceChildren(stateMap((c) => (t.states.includes(c) ? "var(--green)" : null), { onTap: tap }));
 
+  function showHere(code) {
+    const line = `${storeName(t, code)} is in ${STATES[code]}!`;
+    note.replaceChildren(h("div", { class: "ty-here" }, line,
+      h("button", { class: "say", "aria-label": `Rename ${storeName(t, code)}`, onclick: () => rename(code) }, "✏️")));
+    speak(line);
+  }
+
+  function rename(code) {
+    mapBox.replaceChildren(nameStep({
+      title: `Rename your ${STATES[code]} store`,
+      start: storeName(t, code),
+      okLabel: "✅ Save",
+      onCancel: drawMap,
+      onOk: (raw) => {
+        save(renameBranch(t, code, raw));
+        drawMap();
+        showHere(code);
+      },
+    }));
+  }
+
   function tap(code) {
-    if (t.states.includes(code)) { speak(`${shopName()} has a store in ${STATES[code]}.`); return; }
+    if (t.states.includes(code)) { showHere(code); return; }
     const cost = openCost(t.states.length);
-    const next = openStore(t, code);
-    if (!next) {
+    if (t.cash < cost) {
       speak(`A store in ${STATES[code]} costs ${moneyWords(cost)}. You need ${moneyWords(cost - t.cash)} more.`);
       note.textContent = `Need ${money(cost - t.cash)} more for ${STATES[code]}.`;
       return;
     }
-    save(next);
-    const bonus = chainBonus(t);
-    celebrate(`${shopName()} is open in ${STATES[code]}! That's ${t.states.length} stores.${bonus ? ` Every customer now brings ${moneyWords(bonus)} extra!` : ""}`);
-    manage();
+    note.textContent = "";
+    mapBox.replaceChildren(nameStep({
+      title: `Name your new store in ${STATES[code]}!`,
+      start: suggest(t, code),
+      okLabel: "✅ Open",
+      onCancel: drawMap,
+      onOk: (raw) => {
+        const next = openStore(t, code, raw);
+        if (!next) return;
+        save(next);
+        const bonus = chainBonus(t);
+        celebrate(`${storeName(t, code)} is open in ${STATES[code]}! That's ${t.states.length} stores.${bonus ? ` Every customer now brings ${moneyWords(bonus)} extra!` : ""}`);
+        manage();
+      },
+    }));
+    speak(`What will you call your store in ${STATES[code]}?`);
   }
 
   const nextLv = LEVELS[t.level + 1];

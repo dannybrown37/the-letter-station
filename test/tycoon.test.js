@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   LEVELS, BILLS, DECIMAL_CHANCE, makeOrder, moneyChoices, money, moneyWords, loadTycoon, NEW_TYCOON, serve, upgrade, openStore, openCost,
-  renameStore, chainBonus,
+  renameStore, chainBonus, renameBranch, storeName,
 } from "../js/tycoon-logic.js";
 
 const seeded = (seed) => {
@@ -159,7 +159,7 @@ for (const [cents, text, words] of [
 for (const [raw, want] of [
   [null, NEW_TYCOON],
   ["junk", NEW_TYCOON],
-  [{ name: "  Kid Mart  ", cash: 50, level: 1, states: ["FL", "FL", "ZZ"], served: 3 }, { name: "Kid Mart", cash: 50, level: 1, states: ["FL"], served: 3 }],
+  [{ name: "  Kid Mart  ", cash: 50, level: 1, states: ["FL", "FL", "ZZ"], served: 3 }, { name: "Kid Mart", cash: 50, level: 1, states: ["FL"], storeNames: {}, served: 3 }],
   [{ cash: -5, level: 9, served: 1.5, name: 4 }, NEW_TYCOON],
 ]) {
   test(`loadTycoon ${JSON.stringify(raw)}`, () => assert.deepEqual(loadTycoon(raw), want));
@@ -204,12 +204,46 @@ test("openCost: first store free, then grows", () => {
   assert.deepEqual([0, 1, 2, 5].map(openCost), [0, 2000, 4000, 10000]);
 });
 
-for (const [t, code, want] of [
-  [NEW_TYCOON, "FL", { ...NEW_TYCOON, states: ["FL"] }],
-  [{ ...NEW_TYCOON, states: ["FL"], cash: 1999 }, "GA", null],
-  [{ ...NEW_TYCOON, states: ["FL"], cash: 2000 }, "GA", { ...NEW_TYCOON, states: ["FL", "GA"], cash: 0 }],
-  [{ ...NEW_TYCOON, states: ["FL"], cash: 400 }, "FL", null],
-  [{ ...NEW_TYCOON, cash: 400 }, "ZZ", null],
+for (const [t, code, name, want] of [
+  [NEW_TYCOON, "FL", "Sun Shop", { ...NEW_TYCOON, states: ["FL"], storeNames: { FL: "Sun Shop" } }],
+  [{ ...NEW_TYCOON, states: ["FL"], cash: 1999 }, "GA", "Peach", null],
+  [{ ...NEW_TYCOON, states: ["FL"], cash: 2000 }, "GA", "  Peach  ", { ...NEW_TYCOON, states: ["FL", "GA"], cash: 0, storeNames: { GA: "Peach" } }],
+  [{ ...NEW_TYCOON, states: ["FL"], cash: 2000 }, "GA", "A very very long store name here", { ...NEW_TYCOON, states: ["FL", "GA"], cash: 0, storeNames: { GA: "A very very long sto" } }],
+  [{ ...NEW_TYCOON, states: ["FL"], cash: 2000 }, "GA", "   ", null],
+  [{ ...NEW_TYCOON, states: ["FL"], cash: 2000 }, "GA", null, null],
+  [{ ...NEW_TYCOON, states: ["FL"], cash: 400 }, "FL", "Again", null],
+  [{ ...NEW_TYCOON, cash: 400 }, "ZZ", "Nope", null],
 ]) {
-  test(`openStore ${code} with $${t.cash} owning ${t.states}`, () => assert.deepEqual(openStore(t, code), want));
+  test(`openStore ${code} ${JSON.stringify(name)} with $${t.cash} owning ${t.states}`, () => assert.deepEqual(openStore(t, code, name), want));
 }
+
+for (const [t, code, raw, want] of [
+  [{ ...NEW_TYCOON, states: ["FL"] }, "FL", " Sunny ", { ...NEW_TYCOON, states: ["FL"], storeNames: { FL: "Sunny" } }],
+  [{ ...NEW_TYCOON, states: ["FL"], storeNames: { FL: "Old" } }, "FL", "New", { ...NEW_TYCOON, states: ["FL"], storeNames: { FL: "New" } }],
+  [{ ...NEW_TYCOON, states: ["FL"] }, "FL", "", null],
+  [{ ...NEW_TYCOON, states: ["FL"] }, "GA", "Peach", null],
+]) {
+  test(`renameBranch ${code} ${JSON.stringify(raw)}`, () => assert.deepEqual(renameBranch(t, code, raw), want));
+}
+
+for (const [t, code, want] of [
+  [{ ...NEW_TYCOON, name: "Diner", states: ["TX"] }, "TX", "Diner Texas"],
+  [{ ...NEW_TYCOON, states: ["TX"] }, "TX", "My Store Texas"],
+  [{ ...NEW_TYCOON, name: "Diner", states: ["TX"], storeNames: { TX: "Big Tex" } }, "TX", "Big Tex"],
+]) {
+  test(`storeName ${code} -> ${want}`, () => assert.equal(storeName(t, code), want));
+}
+
+test("old save without storeNames loads with empty storeNames and fallback names", () => {
+  const t = loadTycoon({ name: "Diner", cash: 5, level: 0, states: ["TX"], served: 1 });
+  assert.deepEqual(t.storeNames, {});
+  assert.equal(storeName(t, "TX"), "Diner Texas");
+});
+
+test("loadTycoon keeps only clean names for owned states", () => {
+  const t = loadTycoon({ states: ["TX", "FL"], storeNames: { TX: "  Big Tex  ", FL: "", GA: "Peach", ZZ: "x" } });
+  assert.deepEqual(t.storeNames, { TX: "Big Tex" });
+  assert.deepEqual(loadTycoon({ states: ["TX"], storeNames: { TX: 5 } }).storeNames, {});
+  assert.deepEqual(loadTycoon({ states: ["TX"], storeNames: ["x"] }).storeNames, {});
+  assert.deepEqual(loadTycoon({ states: ["TX"], storeNames: { TX: "x".repeat(40) } }).storeNames, { TX: "x".repeat(20) });
+});
