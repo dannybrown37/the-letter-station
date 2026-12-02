@@ -1,11 +1,21 @@
 import { STATES } from "./data.js";
 import { pick } from "./logic.js";
-import { LEVELS, makeOrder, moneyChoices, money, moneyWords, loadTycoon, serve, upgrade, openStore, openCost } from "./tycoon-logic.js";
+import {
+  LEVELS, makeOrder, moneyChoices, money, moneyWords, loadTycoon, serve, upgrade, openStore, openCost, renameStore, chainBonus,
+} from "./tycoon-logic.js";
 
 const CSS = `
 .ty-head { display: flex; align-items: center; gap: 10px; text-align: left; }
 .ty-head .giant { font-size: 2.4rem; margin: 0; }
 .ty-head .store-name { font-size: 1.3rem; font-weight: 900; }
+.ty-head > div:nth-child(2) { min-width: 0; flex: 1; }
+.ty-rename { min-height: 48px; padding: 4px 10px; margin-left: -10px; border-radius: 12px; background: none; text-align: left; }
+.ty-rename .pen { font-size: 1rem; margin-left: 6px; opacity: .8; }
+.ty-head:has(.ty-edit) .ty-cash { display: none; }
+.ty-edit { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.ty-edit .ty-name { min-width: 0; }
+.ty-edit button { min-height: 52px; padding: 0 14px; border-radius: 12px; background: var(--green); color: #fff; font-weight: 900; }
+.ty-bonus { text-align: center; font-size: 1.2rem; font-weight: 900; color: var(--yellow); margin-top: 8px; }
 .ty-cash { margin-left: auto; text-align: right; font-size: 1.4rem; font-weight: 900; color: var(--green); }
 .ty-cash small { display: block; font-size: .8rem; color: var(--muted); font-weight: 700; }
 .ty-cash.bump { animation: pop-in .4s cubic-bezier(.3, 1.6, .5, 1); }
@@ -50,9 +60,34 @@ function header() {
   return h("div", { class: "ty-head" },
     h("span", { class: "giant" }, lv.emoji),
     h("div", {},
-      h("div", { class: "store-name" }, shopName()),
+      nameButton(),
       h("div", { class: "sub" }, `${lv.label} · ${t.states.length} ${t.states.length === 1 ? "store" : "stores"}`)),
     h("div", { class: "ty-cash" }, money(t.cash), h("small", {}, `${t.served} served`)));
+}
+
+function nameButton() {
+  const { h } = ui;
+  const btn = h("button", { class: "ty-rename store-name", "aria-label": `Rename ${shopName()}`, onclick: () => btn.replaceWith(nameEditor()) },
+    shopName(), h("span", { class: "pen" }, "✏️"));
+  return btn;
+}
+
+function nameEditor() {
+  const { h, say, speak } = ui;
+  const input = h("input", { class: "ty-name answer", type: "text", maxlength: "20", placeholder: "My Store", autocomplete: "off",
+    autocapitalize: "words", spellcheck: "false", "aria-label": "New store name",
+    onkeydown: (e) => { if (e.key === "Enter") done(); } });
+  input.value = t.name;
+  const row = h("div", { class: "ty-edit" }, input, h("button", { onclick: () => done() }, "✅ Save"));
+  function done() {
+    const next = renameStore(t, input.value);
+    if (!next) { speak("Your store needs a name! Type one in."); input.focus(); return; }
+    save(next);
+    row.replaceWith(nameButton());
+    say(`Your store is now called ${t.name}!`);
+  }
+  requestAnimationFrame(() => { input.focus(); input.select(); });
+  return row;
 }
 
 function setup() {
@@ -76,8 +111,11 @@ function setup() {
 
 function counter(talk = true) {
   const { h, screen, say, speak, choiceButtons, streakLine } = ui;
-  const lv = LEVELS[t.level];
   const order = makeOrder(Math.random, t.level);
+  const bonusLine = () => {
+    const bonus = chainBonus(t);
+    return bonus ? `+${moneyWords(bonus)} from your other stores!` : "";
+  };
   const shopper = pick(SHOPPERS);
   const step = h("div");
   const result = h("div");
@@ -92,7 +130,7 @@ function counter(talk = true) {
 
   function askTotal() {
     step.replaceChildren(...asks("🧮 What's the total?", `${orderLine} What's the total?`),
-      choiceButtons(moneyChoices(order.total, Math.random, lv.step), {
+      choiceButtons(moneyChoices(order.total, Math.random, order.step), {
         cols: 2, label: money,
         isRight: (c) => c === order.total,
         rightLine: () => `${moneyWords(order.total)}.`,
@@ -107,10 +145,10 @@ function counter(talk = true) {
     const q = `They pay with a ${order.bill / 100} dollar bill. How much change?`;
     setTimeout(() => {
       step.replaceChildren(...asks(`🪙 They pay ${money(order.bill)}. Change?`, q),
-        choiceButtons(moneyChoices(order.change, Math.random, Math.min(lv.step, 25)), {
+        choiceButtons(moneyChoices(order.change, Math.random, order.step), {
           cols: 2, label: money,
           isRight: (c) => c === order.change,
-          rightLine: () => `${moneyWords(order.change)} change. ${shopName()} made ${moneyWords(order.total)}!`,
+          rightLine: () => `${moneyWords(order.change)} change. ${shopName()} made ${moneyWords(order.total)}! ${bonusLine()}`.trim(),
           wrongLine: (c) => `Not ${moneyWords(c)}. ${money(order.bill)} take away ${money(order.total)}.`,
           onRight: done,
         }));
@@ -119,13 +157,16 @@ function counter(talk = true) {
   }
 
   function done() {
+    const bonus = chainBonus(t);
     save(serve(t, order));
     head.replaceWith(head = header());
     head.querySelector(".ty-cash").classList.add("bump");
     const next = LEVELS[t.level].upgrade;
-    result.replaceChildren(h("div", { class: "ty-row" },
-      h("button", { class: "next", onclick: () => counter() }, `${pick(SHOPPERS)} Next`),
-      h("button", { class: next != null && t.cash >= next ? "next" : "say", onclick: manage }, "🏗️ Grow")));
+    result.replaceChildren(
+      bonus ? h("div", { class: "ty-bonus" }, `🏪 +$${bonus / 100} from your other stores!`) : null,
+      h("div", { class: "ty-row" },
+        h("button", { class: "next", onclick: () => counter() }, `${pick(SHOPPERS)} Next`),
+        h("button", { class: next != null && t.cash >= next ? "next" : "say", onclick: manage }, "🏗️ Grow")));
     scrollEnd();
   }
 
@@ -146,6 +187,7 @@ function manage() {
   const { h, screen, say, speak, stateMap, celebrate, confetti } = ui;
   const lv = LEVELS[t.level];
   const note = h("div", { class: "ty-note" }, `New store: ${money(openCost(t.states.length))}. Tap a state!`);
+  const perStore = h("div", { class: "ty-bonus" }, `🏪 Each new store earns $${lv.bonus / 100} more per customer!`);
   const mapBox = h("div");
   const drawMap = () => mapBox.replaceChildren(stateMap((c) => (t.states.includes(c) ? "var(--green)" : null), { onTap: tap }));
 
@@ -159,7 +201,8 @@ function manage() {
       return;
     }
     save(next);
-    celebrate(`${shopName()} is open in ${STATES[code]}! That's ${t.states.length} stores.`);
+    const bonus = chainBonus(t);
+    celebrate(`${shopName()} is open in ${STATES[code]}! That's ${t.states.length} stores.${bonus ? ` Every customer now brings ${moneyWords(bonus)} extra!` : ""}`);
     manage();
   }
 
@@ -181,6 +224,6 @@ function manage() {
   drawMap();
   screen(TITLE,
     h("div", { class: "card compact" }, header(), up),
-    h("div", { class: "card compact" }, note, mapBox),
+    h("div", { class: "card compact" }, note, perStore, mapBox),
     h("button", { class: "next", onclick: () => counter() }, "🛎️ Back to the counter"));
 }
