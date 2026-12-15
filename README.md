@@ -1,10 +1,10 @@
 # The Letter Station
 
-**▶️ Play it: https://dannybrown37.github.io/the-letter-station/**
+**▶️ Play it: https://letters.dannybrown.dev/**
 
 Phone-first learning game: stores, states, letters, snacks, restaurants, and videos. Plain HTML/JS, no build, no dependencies. Every push to `main` deploys to the link above (~30s).
 
-Jump straight to a game with its `#id`, e.g. [#keyShop](https://dannybrown37.github.io/the-letter-station/#keyShop), [#bigNumbers](https://dannybrown37.github.io/the-letter-station/#bigNumbers).
+Jump straight to a game with its `#id`, e.g. [#keyShop](https://letters.dannybrown.dev/#keyShop), [#bigNumbers](https://letters.dannybrown.dev/#bigNumbers).
 
 - `npm start` — serve at http://localhost:8080
 - `npm test` — logic tests (Node's built-in runner)
