@@ -2,6 +2,7 @@
   "name": "The Letter Station",
   "short_name": "Letter Station",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#16111f",
