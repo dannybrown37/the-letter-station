@@ -341,6 +341,43 @@ export const LEARNING_STATION_CHARACTERS = [
     clues: ["I am Don and Laurie's friend.", "I joined Don and Laurie's band in Florida.", "I made music in a recording studio with Don."] },
 ];
 
+// GoNoodle friends. Facts only from official GoNoodle sources (Dec 2026): "The Champs" page
+// (support.gonoodle.com/article/494-the-champs) and titles/descriptions on the "GoNoodle | Get Moving" YouTube channel.
+// Pictures: official video thumbnails, oEmbed-checked.
+// Left out: Maximo and Koo Koo Kanga Roo (no video found on GoNoodle's own channel), Squeaky Laroo, Van Go and
+// Nova Stemsteen (official, but no official video found that names them, so no sure picture), Tangy Bodangy, Freckles
+// Sinclair and the other old app Champs (found only on fan sites). The first Blazer Fresh trio was Xavier, Rasheem and
+// Arnstar; the names here are the 2.0 trio in the picture.
+export const GONOODLE_CHARACTERS = [
+  { id: "mcpufferson", video: "07K64_CjWSI", x: 92, zoom: 1.2, name: "McPufferson", emoji: "🐰", color: "#8f6bff", what: "a bouncy purple Champ",
+    facts: ["McPufferson is part bouncy ball and part bunny rabbit!", "McPufferson has the most energy of all the Champs.", "McPufferson lives in the Purple Palace.", "The Purple Palace has a library inside."],
+    clues: ["I am part bouncy ball and part bunny rabbit!", "I live in the Purple Palace.", "I have the most energy of all the Champs."] },
+  { id: "flash", video: "fLE9Je4g-Ug", x: 68, name: "Flash Bolton", emoji: "⚡", color: "#3fa9f5", what: "a Champ who loves to race",
+    facts: ["Flash Bolton lives on Lightning Lake.", "He races around a track called Apple Sauce Speedway.", "He fixes things up in his garage.", "When Flash is happy, the sun shines at his lake."],
+    clues: ["I live on Lightning Lake.", "I race around Apple Sauce Speedway.", "When I am happy, the sun shines at my lake."] },
+  { id: "squatchy", video: "BkmvME81ahs", x: 18, name: "Squatchy Berger", emoji: "🦶", color: "#ff8a3d", what: "a friendly young Sasquatch",
+    facts: ["Squatchy is a young Sasquatch. That's a Bigfoot!", "He lives in the Cave of Question Marks.", "He is very curious and asks big questions.", "He likes the beach, rocks, and chickens."],
+    clues: ["I am a Bigfoot, and I am still growing.", "I live in the Cave of Question Marks.", "I like the beach, rocks, and chickens."] },
+  { id: "paz", video: "70ZBXfd_Vg4", x: 100, zoom: 1.4, name: "Paz Petalhead", emoji: "🌸", color: "#ff5ca8", what: "a kind, stretchy Champ",
+    facts: ["Paz Petalhead is the most flexible Champ.", "She grows flowers in her Gratitude Garden.", "She says every hug is a group hug!", "She is a good listener."],
+    clues: ["I am the most flexible Champ.", "I grow flowers in my Gratitude Garden.", "In my garden, every hug is a group hug!"] },
+  { id: "zapp", video: "_CYmvQCNI8A", x: 47, zoom: 1.7, name: "Zapp Von Doubler", emoji: "🚀", color: "#00b8a9", what: "an inventor in space",
+    facts: ["Zapp Von Doubler is an inventor.", "He works with his sister, Nova Stemsteen.", "Their space station is called the Collaboratory.", "He has a star collecting machine, the Starmatic 6000!"],
+    clues: ["I invent things on a space station with my sister.", "My sister is Nova Stemsteen.", "I collect stars with my Starmatic 6000!"] },
+  { id: "floyo", video: "JdBlXPWM8AI", x: 60, name: "Flo Yo", emoji: "🐟", color: "#ffb800", what: "a sporty fish",
+    facts: ["Flo Yo is a fish with tentacles.", "She takes photos on her shell phone!", "She is great at water skiing and water polo.", "She pops bubbles in the song Poppin' Bubbles."],
+    clues: ["I am a fish with tentacles.", "I take photos on my shell phone!", "I am great at water skiing and water polo."] },
+  { id: "fabio", video: "XJkWonRSYAs", x: 57, name: "Moose Fabio", emoji: "🫎", color: "#e05a5a", what: "the great big moose from Moose Tube",
+    facts: ["Moose Fabio is a great big moose.", "He sings silly songs with the Moose Tube crew.", "He delivers meatballs!", "He drinks his juice and gets all sticky."],
+    clues: ["I am a great big animal with antlers.", "I deliver meatballs!", "I drink my juice and get all sticky."] },
+  { id: "smevin", video: "I7UCyP1fV24", x: 100, name: "Smevin", emoji: "👽", color: "#36c275", what: "a friendly green alien",
+    facts: ["Smevin is a green alien.", "He came to Earth to be your friend.", "He comes in peace.", "He has a song about his first day of school."],
+    clues: ["I am a green alien.", "I came to Earth to be your friend.", "I come in peace."] },
+  { id: "blazer", video: "fPHk6Uo1Gz0", x: 50, name: "Blazer Fresh", emoji: "👓", color: "#c9a227", what: "a group of three rappers",
+    facts: ["Blazer Fresh is a group of three rappers.", "Their names are Taj, Marquise, and Boox.", "They say they are nerdy by nature!", "They sing Banana Banana Meatball."],
+    clues: ["We are three rappers.", "Our names are Taj, Marquise, and Boox.", "We sing Banana Banana Meatball."] },
+];
+
 // Facts are rounded on purpose; each was checked (seconds math, ant/atom/bacteria estimates from published studies).
 const ILLIONS = ["Thousand", "Million", "Billion", "Trillion", "Quadrillion", "Quintillion", "Sextillion", "Septillion",
   "Octillion", "Nonillion", "Decillion", "Undecillion", "Duodecillion", "Tredecillion", "Quattuordecillion", "Quindecillion",

@@ -18,7 +18,7 @@ Jump straight to a game with its `#id`, e.g. [#keyShop](https://letters.dannybro
 | 🚂 Letter Train | "Which snack starts with G?" — mix or pick a category |
 | 🔤 ABC Explorer | Pick a letter, see/hear stores, restaurants, snacks, states |
 | 🗺️ Where Is It? | Pick a store → states light up; pick a state → its stores |
-| ⭐ Friends | Little Baby Bum, Sing, and Learning Station characters with facts |
+| ⭐ Friends | Little Baby Bum, Sing, Learning Station, and GoNoodle characters with facts |
 | ❓ Guess Who? | "I am a koala. Who am I?" — pick the character |
 | 🔢 Big Numbers | Climb from one to a googol; quiz on names, zeros, and which is bigger |
 | ⌨️ Key Shop | Full-size keyboard: pull keycaps, sand them, paint layers with your finger, hang finished keyboards in a gallery |

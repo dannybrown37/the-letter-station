@@ -1,5 +1,5 @@
 import { US_VIEWBOX, US_PATHS, US_LABELS } from "./usmap.js";
-import { BIG_NUMBERS, STATES, STORES, KINDS, CATEGORY_INFO, VIDEO_QUESTIONS, VIDEO_CHANNELS, SING_VIDEOS, LBB_CHARACTERS, SING_CHARACTERS, LEARNING_STATION_CHARACTERS } from "./data.js";
+import { BIG_NUMBERS, STATES, STORES, KINDS, CATEGORY_INFO, VIDEO_QUESTIONS, VIDEO_CHANNELS, SING_VIDEOS, LBB_CHARACTERS, SING_CHARACTERS, LEARNING_STATION_CHARACTERS, GONOODLE_CHARACTERS } from "./data.js";
 import {
   ALPHABET, pick, shuffle, wordsForLetter, makeLetterQuestion,
   makeStoreQuestion, makeYesNoQuestion, storesInState, parseYouTubeId,
@@ -968,6 +968,7 @@ const FRIEND_SETS = [
   ["lbb", "⭐ LBB", LBB_CHARACTERS],
   ["sing", "🎤 Sing", SING_CHARACTERS],
   ["ls", "🎵 Station", LEARNING_STATION_CHARACTERS],
+  ["gonoodle", "🤸 GoNoodle", GONOODLE_CHARACTERS],
 ];
 let friendSet = "lbb";
 
@@ -1004,12 +1005,13 @@ const GUESS_WHO_SETS = [
   ["sing", "🎤 Sing", SING_CHARACTERS],
   ["lbb", "⭐ LBB", LBB_CHARACTERS],
   ["ls", "🎵 Station", LEARNING_STATION_CHARACTERS],
+  ["gonoodle", "🤸 GoNoodle", GONOODLE_CHARACTERS],
 ];
 let guessWhoSet = "mix";
 
 function guessWho() {
   const list = GUESS_WHO_SETS.find(([k]) => k === guessWhoSet)[2];
-  const q = list ? makeCharacterQuestion(list) : makeMixedCharacterQuestion([SING_CHARACTERS, LBB_CHARACTERS, LEARNING_STATION_CHARACTERS]);
+  const q = list ? makeCharacterQuestion(list) : makeMixedCharacterQuestion([SING_CHARACTERS, LBB_CHARACTERS, LEARNING_STATION_CHARACTERS, GONOODLE_CHARACTERS]);
   const prompt = `${q.clue} Who am I?`;
   const result = h("div");
   const btns = choiceButtons(q.choices, {
