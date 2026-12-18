@@ -7,7 +7,7 @@ import {
   bigNumberText, makeBigNumberQuestion, BIG_QUIZ_TYPES, HYATTS, HYATT_QUIZ_TYPES, makeHyattQuestion, roomNumber,
   ALPHABET, PAINTS, loadKeyboard, keyWord, makeKeyMission, KEY_MISSION_TYPES, missionDone, FINISHES, boardComplete, loadGallery, KEYBOARD, keyName,
 } from "../js/logic.js";
-import { BIG_NUMBERS, STATES, STORES, WORDS, KINDS, SING_VIDEOS, LBB_CHARACTERS, SING_CHARACTERS, LEARNING_STATION_CHARACTERS } from "../js/data.js";
+import { BIG_NUMBERS, STATES, STORES, WORDS, KINDS, SING_VIDEOS, LBB_CHARACTERS, SING_CHARACTERS, LEARNING_STATION_CHARACTERS, GONOODLE_CHARACTERS } from "../js/data.js";
 
 const seeded = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
@@ -192,7 +192,7 @@ test("data: SING_VIDEOS have valid, unique YouTube ids and titles", () => {
   assert.equal(new Set(SING_VIDEOS.map((v) => v.id)).size, SING_VIDEOS.length);
 });
 
-for (const [label, list, min] of [["LBB_CHARACTERS", LBB_CHARACTERS, 6], ["SING_CHARACTERS", SING_CHARACTERS, 6], ["LEARNING_STATION_CHARACTERS", LEARNING_STATION_CHARACTERS, 3]]) test(`${label} profiles are complete and unique`, () => {
+for (const [label, list, min] of [["LBB_CHARACTERS", LBB_CHARACTERS, 6], ["SING_CHARACTERS", SING_CHARACTERS, 6], ["LEARNING_STATION_CHARACTERS", LEARNING_STATION_CHARACTERS, 3], ["GONOODLE_CHARACTERS", GONOODLE_CHARACTERS, 6]]) test(`${label} profiles are complete and unique`, () => {
   assert.ok(list.length >= min);
   assert.equal(new Set(list.map((c) => c.id)).size, list.length);
   for (const c of list) {
@@ -204,7 +204,7 @@ for (const [label, list, min] of [["LBB_CHARACTERS", LBB_CHARACTERS, 6], ["SING_
   }
 });
 
-const CHARACTER_LISTS = [["SING_CHARACTERS", SING_CHARACTERS], ["LBB_CHARACTERS", LBB_CHARACTERS], ["LEARNING_STATION_CHARACTERS", LEARNING_STATION_CHARACTERS]];
+const CHARACTER_LISTS = [["SING_CHARACTERS", SING_CHARACTERS], ["LBB_CHARACTERS", LBB_CHARACTERS], ["LEARNING_STATION_CHARACTERS", LEARNING_STATION_CHARACTERS], ["GONOODLE_CHARACTERS", GONOODLE_CHARACTERS]];
 const ALL_SHOWS = CHARACTER_LISTS.map(([, l]) => l);
 
 for (const [label, list] of CHARACTER_LISTS) for (const seed of [1, 2, 3, 42, 99, 1234]) {
@@ -268,6 +268,13 @@ for (const [label, list] of CHARACTER_LISTS) test(`${label} clues are unique and
 
 test("LEARNING_STATION_CHARACTERS has Don, Laurie and Jan", () => {
   assert.deepEqual(LEARNING_STATION_CHARACTERS.map((c) => c.name), ["Don", "Laurie", "Jan"]);
+});
+
+test("GONOODLE_CHARACTERS each have their own emoji, shared with no other show", () => {
+  const others = new Set(ALL_SHOWS.filter((l) => l !== GONOODLE_CHARACTERS).flat().map((c) => c.emoji));
+  const emoji = GONOODLE_CHARACTERS.map((c) => c.emoji);
+  assert.equal(new Set(emoji).size, emoji.length);
+  assert.deepEqual(emoji.filter((e) => others.has(e)), []);
 });
 
 test("LBB_CHARACTERS has the friends he asked for", () => {

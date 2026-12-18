@@ -129,7 +129,7 @@ main {
 }
 .strip::-webkit-scrollbar { display: none; }
 .strip > * { flex: 0 0 auto; scroll-snap-align: center; white-space: nowrap; }
-.friends-strip .friend { width: 92px; white-space: normal; }
+.friends-strip .friend { width: min-content; min-width: 92px; white-space: normal; }
 
 .card.compact { padding: 10px; }
 .store-row { display: flex; align-items: center; gap: 12px; text-align: left; margin-bottom: 10px; }
@@ -595,7 +595,9 @@ a.chip { display: inline-flex; align-items: center; }
 
 .tabs button { min-width: 0; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tabs:has(> :nth-child(4)) { gap: 6px; }
-.tabs:has(> :nth-child(4)) button { padding: 0 2px; font-size: clamp(.74rem, 3.6vw, 1.05rem); }
+.tabs:has(> :nth-child(4)) button { flex: 1 1 auto; padding: 0 2px; font-size: clamp(.74rem, 3.6vw, 1.05rem); }
+.tabs:has(> :nth-child(5)) { gap: 4px; }
+.tabs:has(> :nth-child(5)) button { font-size: clamp(.68rem, 3.25vw, 1.05rem); }
 
 .choices .choice.right { position: relative; box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 45%, white), var(--shadow); }
 .choices .choice.right::after {
