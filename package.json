@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.js",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-exclude='**/*.test.*' --test-coverage-lines=99 test/*.test.js",
     "start": "python3 -m http.server 8080"
   }
 }
