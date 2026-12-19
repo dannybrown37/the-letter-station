@@ -5,6 +5,7 @@ Learning game for the user's son (autistic). Special interests: letters, The Lea
 ## Hard constraints
 
 - **Mobile first, phone only.** Portrait, ~390px wide. Exception: Key Shop may turn (`canTurn()` in app.js); its studio goes side by side in landscape (`.bench.studio`). No desktop app planned. Big tap targets (≥48px), no hover-only UI, `font-size: 16px` on inputs (stops iOS zoom).
+- **Pinch zoom stays on** (no `user-scalable=no`). `touch-action: manipulation` on `html` stops accidental double-tap zoom; drag surfaces (game canvases) use `touch-action: none`.
 - **No build step, no dependencies.** Plain HTML/CSS/ES modules. Installable PWA (`manifest.webmanifest`). Must work when hosted as static files.
 - **Kind feedback.** Wrong answers never end a round — he keeps tapping until he finds it (`choiceButtons` in `js/app.js`). No timers, no losing, no harsh sounds (sine/triangle only). Wrong taps look dimmed + dashed, never red.
   - Approved exception (user asked, Nov 2026): Bike Ride is endless and a run ends after 3 missed target letters (`HEARTS` helmets). Everything else stays kind: lost helmets go dim + dashed, soft sine/triangle sounds, a hint every miss, and the end card celebrates the score ("What a ride! 23 letters!"). Don't spread this to other games without asking.
