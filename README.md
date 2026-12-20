@@ -9,6 +9,7 @@ Jump straight to a game with its `#id`, e.g. [#keyShop](https://letters.dannybro
 - `npm start` — serve at http://localhost:8080
 - `npm test` — logic tests (Node's built-in runner)
 - `npm run coverage` — same tests, fails if line coverage of the tested files drops below the floor in `package.json`
+- `npm run lighthouse` — fails if the published files score under 95 in Lighthouse performance, accessibility or best practices
 
 ## Games
 

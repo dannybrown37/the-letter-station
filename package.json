@@ -5,6 +5,8 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "coverage": "node --test --experimental-test-coverage --test-coverage-exclude='**/*.test.*' --test-coverage-lines=99 test/*.test.js",
+    "site": "rm -rf _site && mkdir _site && cp -r index.html style.css manifest.webmanifest icon.svg sw.js js _site/",
+    "lighthouse": "npm run site && node scripts/lighthouse.ts _site",
     "start": "python3 -m http.server 8080"
   }
 }
