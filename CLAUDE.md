@@ -33,6 +33,7 @@ js/keyshop.js         Key Shop game (canvas painting, synthesized sounds, animat
 js/<game>.js          newer games (spotter, lineup, shopping): UI module, gets kit() from app.js; pure rules in js/<game>-logic.js
 js/usmap.js           US_VIEWBOX, US_PATHS (SVG path per state), US_LABELS (label point per state). Generated once from Wikimedia "Blank US Map (states only).svg" (CC0); AK/HI are insets. Don't hand-edit the paths
 js/app.js             DOM: h() + svg() helpers, speech/sounds/confetti, stars, screens, hash router
+scripts/lighthouse.ts Lighthouse floor for the published files (CI only, never shipped)
 test/*.test.js        node:test, table-driven, seeded RNG
 ```
 
@@ -87,6 +88,7 @@ To add a game: write a `run` function using `screen()`, add an entry to `GAMES`.
 - `npm start` — `python3 -m http.server 8080` (ES modules need http, not file://)
 - `npm test` — `node --test test/*.test.js`
 - `npm run coverage` — same tests, and fails below the line-coverage floor (`--test-coverage-lines` in package.json). Raise the floor, never lower it. It only counts files a test imports, so a new `*-logic.js` file needs its own test to show up.
+- `npm run lighthouse` — assembles `_site`, then `scripts/lighthouse.ts` (Node built-ins only): median of 3 mobile runs after a warm-up, floor 95 in performance, accessibility and best practices. `.github/workflows/lighthouse.yml` runs it on PRs that touch the app. Same script as tarn's; keep them in step. Never lower the floor.
 
 ## Workflow
 
@@ -94,7 +96,7 @@ To add a game: write a `run` function using `screen()`, add an entry to `GAMES`.
 - Screenshot at phone width (390x844) with headless Chrome, plus one at desktop width. Then look at the images. Emoji render as boxes in headless Chrome; that's expected, phones show them.
   `google-chrome --headless=new --disable-gpu --hide-scrollbars --window-size=390,844 --virtual-time-budget=5000 --screenshot=/tmp/shots/x.png "http://localhost:8080/#storeHunt"`
 - Git repo `dannybrown37/the-letter-station` (public); user handles git.
-- Hosted on GitHub Pages at https://letters.dannybrown.dev/ (custom domain set in Pages settings, not a CNAME file; the old https://dannybrown37.github.io/the-letter-station/ redirects there). `.github/workflows/pages.yml` runs `npm run coverage` on every PR and push to `main`, and deploys only from `main`. It copies an explicit file list into `_site`, so add new top-level app files there too. Keep all paths relative so the app works at the root and under a subpath; `test/paths.test.js` enforces this and that `SHELL_FILES` lists every app file.
+- Hosted on GitHub Pages at https://letters.dannybrown.dev/ (custom domain set in Pages settings, not a CNAME file; the old https://dannybrown37.github.io/the-letter-station/ redirects there). `.github/workflows/pages.yml` runs `npm run coverage` on every PR and push to `main`, and deploys only from `main`. `npm run site` copies an explicit file list into `_site`, so add new top-level app files there (package.json) and to the paths in `lighthouse.yml`. Keep all paths relative so the app works at the root and under a subpath; `test/paths.test.js` enforces this and that `SHELL_FILES` lists every app file.
 
 ## Ideas backlog (user hasn't approved these yet)
 

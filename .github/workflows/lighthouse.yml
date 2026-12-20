@@ -1,0 +1,43 @@
+name: Lighthouse
+
+# Floor for the published site: 95 in performance, accessibility and best practices.
+on:
+  workflow_dispatch:
+  pull_request:
+    # Everything npm run site copies, plus the scripts.
+    paths:
+      - index.html
+      - style.css
+      - manifest.webmanifest
+      - icon.svg
+      - sw.js
+      - js/**
+      - scripts/lighthouse.ts
+      - package.json
+      - .github/workflows/lighthouse.yml
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    name: lighthouse
+    runs-on: ubuntu-latest
+    # At most 6 Lighthouse runs of 4 minutes each.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - run: npm run site
+      - run: node scripts/lighthouse.ts _site
