@@ -9,6 +9,7 @@ import {
   bigNumberText, makeBigNumberQuestion, makeBalloonRound, HYATTS, makeHyattQuestion, roomNumber,
   neighbors, travelMode, makeTripStop, loadPassport, PASSPORT_ORDER, neighborLine, finishTrip,
   starTrail, rewardLine, starMilestone, TRAIL_SIZE, shade,
+  article, aOrAn, plural, listWords, hasLine, footprintLine, notIn, phoneTurn,
 } from "./logic.js";
 import { keyShop } from "./keyshop.js";
 import { spotter } from "./spotter.js";
@@ -30,7 +31,7 @@ const canTurn = () => location.hash === "#keyShop";
 function trackTurn() {
   /** @type {any} */ (window.screen.orientation)?.lock?.(canTurn() ? "any" : "portrait").catch(() => {});
   const angle = window.orientation ?? window.screen.orientation?.angle;
-  const turn = canTurn() ? null : angle === 90 ? "left" : angle === -90 || angle === 270 ? "right" : null;
+  const turn = canTurn() ? null : phoneTurn(angle);
   if (turn) document.documentElement.dataset.turn = turn;
   else delete document.documentElement.dataset.turn;
 }
@@ -395,27 +396,14 @@ function storeHeader(s, ...extra) {
     h("div", {}, h("div", { class: "store-name", style: brandText(s.color) }, s.name), kindBadge(s), ...extra));
 }
 
-/** @param {string} word */
-const article = (word) => (/^[AEIOU]/i.test(word) ? "an" : "a");
-/** @param {string} word */
-const aOrAn = (word) => `${article(word)} ${word}`;
-
-// Big chains read better as "every state except ..." than a wall of 47 chips.
 /** @type {(s: Store, highlight: string) => Kids} */
 function footprint(s, highlight) {
-  const missing = Object.keys(STATES).filter((c) => !s.states.includes(c));
-  if (missing.length === 0) return h("div", { class: "prompt", style: brandText(s.color) }, `${s.name} is in all 50 states! 🎉`);
-  const line = s.states.length > 25
-    ? `${s.name} is in ${s.states.length} states. Not in ${listWords(missing.map((c) => STATES[c]))}.`
-    : `${s.name} is in ${listWords(s.states.map((c) => STATES[c]))}.`;
+  if (notIn(s).length === 0) return h("div", { class: "prompt", style: brandText(s.color) }, `${s.name} is in all 50 states! 🎉`);
   return [
-    h("button", { class: "sub map-line", onclick: () => speak(line) }, `${s.name} is in ${s.states.length} state${s.states.length > 1 ? "s" : ""} 🔊`),
+    h("button", { class: "sub map-line", onclick: () => speak(footprintLine(s)) }, `${s.name} is in ${plural(s.states.length, "state")} 🔊`),
     stateMap((c) => (s.states.includes(c) ? s.color : null), { ring: highlight, onTap: (c) => speak(hasLine(s, c)) }),
   ];
 }
-
-/** @param {Store} s @param {string} c */
-const hasLine = (s, c) => (s.states.includes(c) ? `Yes! ${STATES[c]} has ${s.name}` : `No, ${STATES[c]} doesn't have ${s.name}`);
 
 /** @param {HTMLElement} result @param {Kids[]} kids */
 function showResult(result, ...kids) {
@@ -643,8 +631,6 @@ let hyattState = null;
 let tripState = null;
 /** @param {string} code */
 const hyattsIn = (code) => HYATTS_AZ.filter((s) => s.states.includes(code));
-/** @param {number} n @param {string} word */
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** @param {Hotel} s */
 const hotelsLine = (s) => `${s.name} has ${plural(s.hotels, "hotel")} in the U.S.`;
 /** @param {Hotel} s @param {() => void} onclick */
@@ -786,9 +772,6 @@ function hyattStay(tabs, step = {}) {
     h("button", { class: "next", onclick: () => hyattStay(tabs, { state: null }) }, "🧳 New trip"));
   celebrate(`Welcome to ${b.name} in ${STATES[tripState]}! You are in room ${room}, on floor ${Math.floor(room / 100)}.`);
 }
-
-/** @param {string[]} xs */
-const listWords = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")}, and ${xs.at(-1)}`);
 
 // ---------- Road Trip ----------
 const TRIP_TITLE = "Road Trip 🚗";

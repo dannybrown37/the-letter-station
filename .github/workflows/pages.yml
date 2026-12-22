@@ -26,7 +26,7 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
-      # Fails if line coverage drops below the floor in package.json.
+      # Fails if line coverage drops below a floor in package.json.
       - run: npm run coverage
 
   deploy:
