@@ -4,7 +4,9 @@ import {
   makeTrackStream, makeRow, makeRows, judgeGate, steerToward, bikeLine, switchLine, bikeSnack, bikeLetter, switchLetter, rideSpeed,
   LANES, GATE_HALF, GATE_GAP, MAX_CURVE, HEARTS, MAX_SPEED_GAIN, startRun, scoreRow, runOver, endLine, readBest, saveBest,
   laneStep, ZONES, KIND_OF, BLEND, zoneStart, zoneMix, zoneAt, kindMix, propZone, rowZ, FEATURES, featureAt, mixColor, PALETTES, blendPalette,
+  laneName, sceneryAt, signWords, ROAD_HALF,
 } from "../js/bike-logic.js";
+import { WORDS } from "../js/data.js";
 import { ALPHABET, firstLetter } from "../js/logic.js";
 
 const seeded = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -394,4 +396,55 @@ for (const swap of [false, true]) {
     assert.ok(maxRows <= 5, `rows window ${maxRows}`);
     assert.ok(maxTrack <= 2000, `track buffer ${maxTrack}`);
   });
+}
+
+const SIGNS = ["Publix", "Popeyes"];
+const RIDE = Array.from({ length: 2000 }, (_, i) => ({ i, props: sceneryAt(i, SIGNS) }));
+
+test("scenery stands off the road, except the cave arches that go over it", () => {
+  for (const { i, props } of RIDE) {
+    for (const p of props) {
+      if (p.kind === "arch") assert.equal(p.rx, 0);
+      else assert.ok(Math.abs(p.rx) > ROAD_HALF, `${p.kind} at ${i}`);
+    }
+  }
+});
+
+test("scenery is the same every time, so it doesn't flicker", () => {
+  for (const { i, props } of RIDE.slice(0, 300)) assert.deepEqual(sceneryAt(i, SIGNS), props);
+});
+
+const IN_KIND = {
+  town: ["house", "shop", "mailbox", "lamp"],
+  nature: ["pine", "tree", "flowers", "rock"],
+  mystic: ["mushroom", "crystal", "orb", "island"],
+};
+for (const [kind, want] of Object.entries(IN_KIND)) {
+  test(`${kind} zones use every ${kind} prop and nothing else`, () => {
+    const props = RIDE.filter(({ i }) => !featureAt(i)).flatMap((r) => r.props).filter((p) => KIND_OF[p.zone] === kind);
+    assert.deepEqual([...new Set(props.map((p) => p.kind))].sort(), [...want].sort());
+  });
+}
+
+for (const [id, want] of [["bridge", ["post"]], ["rainbow", ["sparkle"]], ["cave", ["arch", "crystal"]]]) {
+  test(`the ${id} has only ${want.join(" and ")}`, () => {
+    const props = RIDE.filter(({ i }) => featureAt(i)?.id === id).flatMap((r) => r.props);
+    assert.deepEqual([...new Set(props.map((p) => p.kind))].sort(), want);
+  });
+}
+
+test("bridge posts come in pairs, one each side", () => {
+  const { props } = RIDE.find(({ i, props: p }) => featureAt(i)?.id === "bridge" && p.length);
+  assert.equal(props.length, 2);
+  assert.equal(props[0].rx, -props[1].rx);
+});
+
+test("shop signs use his letter, or any store when no store starts with it", () => {
+  assert.ok(signWords("P").length && signWords("P").every((w) => firstLetter(w) === "P"));
+  const none = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].find((l) => ![...WORDS.stores, ...WORDS.restaurants].some((w) => firstLetter(w) === l));
+  if (none) assert.equal(signWords(none), WORDS.stores);
+});
+
+for (const [x, want] of [[-0.6, "left"], [0, "middle"], [0.6, "right"]]) {
+  test(`laneName(${x}) = ${want}`, () => assert.equal(laneName(x), want));
 }

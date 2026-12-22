@@ -5,6 +5,28 @@ import { BIG_NUMBERS, STATES, STATE_NEIGHBORS, STORES, WORDS } from "./data.js";
 /** @type {<T>(kids: readonly (T | readonly T[])[]) => NonNullable<T>[]} */
 export const present = (kids) => /** @type {any[]} */ (kids).flat().filter((kid) => kid != null);
 
+/** @param {string} word */
+export const article = (word) => (/^[AEIOU]/i.test(word) ? "an" : "a");
+/** @param {string} word */
+export const aOrAn = (word) => `${article(word)} ${word}`;
+/** @param {number} n @param {string} word */
+export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** @param {string[]} xs */
+export const listWords = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")}, and ${xs.at(-1)}`);
+
+/** @param {Store} s @param {string} c */
+export const hasLine = (s, c) => (s.states.includes(c) ? `Yes! ${STATES[c]} has ${s.name}` : `No, ${STATES[c]} doesn't have ${s.name}`);
+
+// Big chains read better as "every state except ..." than a list of 47 names.
+/** @param {Store} s */
+export const footprintLine = (s) => (s.states.length > 25
+  ? `${s.name} is in ${s.states.length} states. Not in ${listWords(notIn(s).map((c) => STATES[c]))}.`
+  : `${s.name} is in ${listWords(s.states.map((c) => STATES[c]))}.`);
+
+// Which way the phone was turned; the CSS turns the page back.
+/** @param {number | undefined} angle */
+export const phoneTurn = (angle) => (angle === 90 ? "left" : angle === -90 || angle === 270 ? "right" : null);
+
 export const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
 /** @type {<T>(arr: readonly T[], rng?: Rng) => T} */
@@ -55,7 +77,7 @@ export function checkLetterAnswer(input, letter, category) {
 
 const ALL_STATES = Object.keys(STATES);
 /** @param {Store} store */
-const notIn = (store) => ALL_STATES.filter((c) => !store.states.includes(c));
+export const notIn = (store) => ALL_STATES.filter((c) => !store.states.includes(c));
 
 // Stores in most states flip to "which state does NOT have it?"; stores in every state can't be asked.
 export const HUNTABLE_STORES = STORES.filter((s) => notIn(s).length > 0);

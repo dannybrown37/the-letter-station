@@ -6,7 +6,7 @@ Learning game for the user's son (autistic). Special interests: letters, The Lea
 
 - **Mobile first, phone only.** Portrait, ~390px wide. Exception: Key Shop may turn (`canTurn()` in app.js); its studio goes side by side in landscape (`.bench.studio`). No desktop app planned. Big tap targets (≥48px), no hover-only UI, `font-size: 16px` on inputs (stops iOS zoom).
 - **Pinch zoom stays on** (no `user-scalable=no`). `touch-action: manipulation` on `html` stops accidental double-tap zoom; drag surfaces (game canvases) use `touch-action: none`.
-- **No build step, no runtime dependencies.** Plain HTML/CSS/ES modules. TypeScript is a dev tool only: it checks the JSDoc types and emits nothing. Installable PWA (`manifest.webmanifest`). Must work when hosted as static files.
+- **No build step, no runtime dependencies.** Plain HTML/CSS/ES modules. TypeScript and jsdom are dev tools only: one checks the JSDoc types and emits nothing, the other runs the screens in tests. Installable PWA (`manifest.webmanifest`). Must work when hosted as static files.
 - **Kind feedback.** Wrong answers never end a round — he keeps tapping until he finds it (`choiceButtons` in `js/app.js`). No timers, no losing, no harsh sounds (sine/triangle only). Wrong taps look dimmed + dashed, never red.
   - Approved exception (user asked, Nov 2026): Bike Ride is endless and a run ends after 3 missed target letters (`HEARTS` helmets). Everything else stays kind: lost helmets go dim + dashed, soft sine/triangle sounds, a hint every miss, and the end card celebrates the score ("What a ride! 23 letters!"). Don't spread this to other games without asking.
 - **Rewards.** A right answer calls `celebrate(extra, fromEl, scored())`: ding, 20ms `navigator.vibrate` tick, confetti, a ⭐ that flies from `fromEl` to the top-bar count, one spoken line from `rewardLine()` (never two `say()`s in a row: the second cancels the first). Quiz cards show `streakLine()`: the 5-star trail (`starTrail`, session count, never drops on a wrong tap; full = party) plus the 🔥 streak text. Exception: run-based canvas games (pancake, bike) call `celebrate` once per finished run, not per hop/flag (user asked for one celebrate at the finish); per-step hits get a local ding + sparkle.
@@ -29,13 +29,15 @@ icon.svg
 sw.js                 service worker: offline. Own files network-first (deploys show up at once), Wikipedia images cache-first. Add new app files to SHELL_FILES.
 js/data.js            STATES, KINDS, STORES, WORDS, CATEGORY_INFO, VIDEO_QUESTIONS, VIDEO_CHANNELS
 js/logic.js           pure, testable: question generators, letter helpers, parseYouTubeId
-js/keyshop.js         Key Shop game (canvas painting, synthesized sounds, animations); gets h/screen/say/... from app.js
+js/keyshop.js         Key Shop game (canvas painting, synthesized sounds, animations); gets h/screen/say/... from app.js; pure color and rub math in js/keyshop-logic.js
 js/<game>.js          newer games (spotter, lineup, shopping): UI module, gets kit() from app.js; pure rules in js/<game>-logic.js
 js/usmap.js           US_VIEWBOX, US_PATHS (SVG path per state), US_LABELS (label point per state). Generated once from Wikimedia "Blank US Map (states only).svg" (CC0); AK/HI are insets. Don't hand-edit the paths
 js/app.js             DOM: h() + svg() helpers, speech/sounds/confetti, stars, screens, hash router
+scripts/coverage.ts   line-coverage floors for every source file (CI only, never shipped)
 scripts/lighthouse.ts Lighthouse floor for the published files (CI only, never shipped)
 types/*.d.ts          shared shapes (Store, Kit, Tycoon...) for the JSDoc types; never shipped
-test/*.test.js        node:test, table-driven, seeded RNG
+test/*.test.js        node:test, table-driven, seeded RNG. *-screen(s).test.js tap through the real app
+test/app.test.helper.js  runs index.html + app.js in jsdom with a fake clock, speech, audio and a canvas that records draw calls
 ```
 
 Flow: `location.hash` → `route()` → `GAMES[i].run()` → `screen(title, ...nodes)` replaces `<main>`.
@@ -87,14 +89,14 @@ To add a game: write a `run` function using `screen()`, add an entry to `GAMES`.
 ## Commands
 
 - `npm start` — `python3 -m http.server 8080` (ES modules need http, not file://)
-- `npm test` — `node --test test/*.test.js`
-- `npm run coverage` — same tests, and fails below the line-coverage floor (`--test-coverage-lines` in package.json). Raise the floor, never lower it. It only counts files a test imports, so a new `*-logic.js` file needs its own test to show up.
+- `npm test` — `node --test test/*.test.js` (needs `npm ci` once, for jsdom)
+- `npm run coverage` — same tests through `scripts/coverage.ts`, and fails below either line-coverage floor in package.json: `--all` (every source file; one no test loads counts as uncovered) and `--logic` (`*-logic.js`, logic/data/usmap, `scripts/`). Raise the floors, never lower them. Same math as `node_coverage()` in dannybrown37's gather.py; keep them in step.
 - `npm run typecheck` — `tsc` with `strict` over `js/` and `scripts/` (needs `npm ci` once). CI runs it before the tests. Types are JSDoc comments; shared shapes live in `types/`. Not covered: `sw.js` and `test/`. Don't pass `null` to `replaceChildren` (it prints "null"): wrap the list in `present()`.
 - `npm run lighthouse` — assembles `_site`, then `scripts/lighthouse.ts` (Node built-ins only): median of 3 mobile runs after a warm-up, floor 95 in performance, accessibility and best practices. `.github/workflows/lighthouse.yml` runs it on PRs that touch the app. Same script as tarn's; keep them in step. Never lower the floor.
 
 ## Workflow
 
-- TDD for logic in `js/logic.js` and data invariants; UI-only changes are checked with screenshots instead.
+- TDD for logic in `js/logic.js` and data invariants. A new game also gets a `test/<game>-screen.test.js`: `startApp()`, then `open(id)`, `tap("label")`, `lastSaid()`, `stars()`; `drawn(canvas)` returns a frame's draw calls. One app per test file (it keeps module state). Layout and looks are still checked with screenshots.
 - Screenshot at phone width (390x844) with headless Chrome, plus one at desktop width. Then look at the images. Emoji render as boxes in headless Chrome; that's expected, phones show them.
   `google-chrome --headless=new --disable-gpu --hide-scrollbars --window-size=390,844 --virtual-time-budget=5000 --screenshot=/tmp/shots/x.png "http://localhost:8080/#storeHunt"`
 - Git repo `dannybrown37/the-letter-station` (public); user handles git.

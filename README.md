@@ -7,9 +7,9 @@ Phone-first learning game: stores, states, letters, snacks, restaurants, and vid
 Jump straight to a game with its `#id`, e.g. [#keyShop](https://letters.dannybrown.dev/#keyShop), [#bigNumbers](https://letters.dannybrown.dev/#bigNumbers).
 
 - `npm start` — serve at http://localhost:8080
-- `npm test` — logic tests (Node's built-in runner)
+- `npm test` — logic and screen tests (Node's built-in runner, jsdom; `npm ci` first)
 - `npm run typecheck` — strict type check of the JSDoc types (`npm ci` first; dev only, nothing ships)
-- `npm run coverage` — same tests, fails if line coverage of the tested files drops below the floor in `package.json`
+- `npm run coverage` — same tests, fails if line coverage of the whole app drops below the floors in `package.json` (a file no test loads counts as uncovered)
 - `npm run lighthouse` — fails if the published files score under 95 in Lighthouse performance, accessibility or best practices
 
 ## Games

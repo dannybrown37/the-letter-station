@@ -1,5 +1,6 @@
-/** @import { BikeRun, Feature, Gate, GateKind, GateResult, Palette, Rng, Row, Saved, TrackRow, Zone, ZoneKind, ZoneWeights } from "../types/game.js" */
-import { ALPHABET, pick, shuffle, wordsForLetter } from "./logic.js";
+/** @import { BikeRun, Feature, Gate, GateKind, GateResult, Palette, Prop, Rng, Row, Saved, TrackRow, Zone, ZoneKind, ZoneWeights } from "../types/game.js" */
+import { WORDS } from "./data.js";
+import { ALPHABET, firstLetter, pick, shuffle, wordsForLetter } from "./logic.js";
 
 export const MAX_CURVE = 0.004;
 // Lane centers and flag reach are in road half-widths: -1 is the left edge, 1 the right.
@@ -78,6 +79,9 @@ export function laneStep(x, dir) {
   if (!ahead.length) return dir < 0 ? LANES[0] : /** @type {number} */ (LANES.at(-1));
   return dir < 0 ? Math.max(...ahead) : Math.min(...ahead);
 }
+
+/** @param {number} x */
+export const laneName = (x) => (x < 0 ? "left" : x > 0 ? "right" : "middle");
 
 /** @type {(row: Row, bikeX: number) => GateResult} */
 export function judgeGate(row, bikeX) {
@@ -241,6 +245,53 @@ export function featureAt(z) {
   if (!n) return null;
   const kind = KIND_OF[zoneName(n)], d = z - zoneStart(n);
   return FEATURES.find((f) => f.kind === kind && d >= f.from && d < f.to) ?? null;
+}
+
+// Same number for the same spot every time, so scenery doesn't flicker between frames.
+/** @param {number} i */
+export const hash = (i) => {
+  let x = (i * 374761393) ^ 0x5bd1e995;
+  x = Math.imul(x ^ (x >>> 13), 1274126177);
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+};
+
+/** @param {string} letter */
+export function signWords(letter) {
+  const mine = [...WORDS.stores, ...WORDS.restaurants].filter((w) => firstLetter(w) === letter);
+  return mine.length ? mine : WORDS.stores;
+}
+
+export const ROAD_HALF = 2;
+
+// What stands beside road segment i. rx is the distance from the road's center.
+/** @type {(i: number, signs: string[]) => Prop[]} */
+export function sceneryAt(i, signs) {
+  const feat = featureAt(i);
+  if (feat?.id === "bridge") {
+    return i % 2 ? [] : [-1, 1].map((side) => /** @type {Prop} */ ({ z: i, kind: "post", rx: side * ROAD_HALF * 1.14 }));
+  }
+  if (feat?.id === "cave") {
+    if (i % 4 === 0) return [/** @type {Prop} */ ({ z: i, kind: "arch", rx: 0 })];
+    return i % 2 ? [{ z: i + 0.5, kind: "crystal", rx: (hash(i) < 0.5 ? -1 : 1) * ROAD_HALF * (1.3 + hash(i + 3)), u: hash(i + 9), word: "" }] : [];
+  }
+  if (feat?.id === "rainbow") {
+    return i % 3 ? [] : [{ z: i, kind: "sparkle", rx: (hash(i) < 0.5 ? -1 : 1) * ROAD_HALF * (1.4 + hash(i + 5) * 2), u: hash(i + 2), word: "" }];
+  }
+  if (i % 3 || hash(i) > 0.62) return [];
+  const zone = propZone(zoneMix(i), hash(i + 1000));
+  const side = hash(i + 2000) < 0.5 ? -1 : 1;
+  const roll = hash(i + 3000);
+  /** @type {Record<ZoneKind, Prop["kind"]>} */
+  const kinds = {
+    town: roll < 0.45 ? "house" : roll < 0.65 ? "shop" : roll < 0.82 ? "mailbox" : "lamp",
+    nature: roll < 0.45 ? "pine" : roll < 0.7 ? "tree" : roll < 0.88 ? "flowers" : "rock",
+    mystic: roll < 0.4 ? "mushroom" : roll < 0.65 ? "crystal" : roll < 0.85 ? "orb" : "island",
+  };
+  const kind = kinds[KIND_OF[zone]];
+  const near = kind === "mailbox" || kind === "lamp" || kind === "flowers";
+  const far = kind === "house" || kind === "shop" || kind === "island";
+  const dist = near ? 1.22 + roll * 0.2 : far ? 2 + hash(i + 4000) * 1.2 : 1.4 + hash(i + 4000) * 1.6;
+  return [{ z: i + 0.5, kind, zone, rx: side * ROAD_HALF * dist, u: hash(i + 5000), side, word: signs[Math.floor(hash(i + 6000) * signs.length)] }];
 }
 
 /** @param {string} hex */

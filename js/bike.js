@@ -1,10 +1,9 @@
 /** @import { Kit } from "../types/kit.js" */
 /** @import { DrawItem, LiveRow, Palette, Prop, ZoneKind, ZoneWeights } from "../types/game.js" */
-import { WORDS } from "./data.js";
-import { firstLetter, shuffle } from "./logic.js";
+import { shuffle } from "./logic.js";
 import {
-  makeTrackStream, makeRows, judgeGate, steerToward, bikeLine, switchLine, bikeLetter, bikeSnack, rideSpeed, laneStep,
-  zoneMix, kindMix, propZone, featureAt, blendPalette, mixColor, GATE_HALF, HEARTS, KIND_OF,
+  makeTrackStream, makeRows, judgeGate, steerToward, bikeLine, switchLine, bikeLetter, bikeSnack, rideSpeed, laneStep, laneName,
+  zoneMix, kindMix, featureAt, sceneryAt, signWords, hash, blendPalette, mixColor, GATE_HALF, HEARTS, ROAD_HALF as RW,
   startRun, scoreRow, runOver, endLine, readBest, saveBest,
 } from "./bike-logic.js";
 
@@ -38,7 +37,6 @@ const TITLE = "Bike Ride 🚲";
 /** @type {[swap: boolean, lower: boolean, label: string][]} */
 const TABS = [[false, false, "ABC"], [false, true, "abc"], [true, false, "Switch"]];
 const HEART = "M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.6 4.5c2.2 0 3.6 1.3 5.4 3.3 1.8-2 3.2-3.3 5.4-3.3 3.6 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z";
-const RW = 2;
 const CAM_H = 2.2;
 const AHEAD = 3.4;
 const CAM_FOLLOW = 0.55;
@@ -67,24 +65,10 @@ export function bike(kit) {
   play();
 }
 
-/** @param {number} i */
-const hash = (i) => {
-  let x = (i * 374761393) ^ 0x5bd1e995;
-  x = Math.imul(x ^ (x >>> 13), 1274126177);
-  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
-};
 /** @param {number} z */
 const roadY = (z) => -SLOPE * z + 3 * Math.sin(z / 60) + 1.5 * Math.sin(z / 23);
 /** @param {number} v */
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
-/** @param {number} x */
-const laneName = (x) => (x < 0 ? "left" : x > 0 ? "right" : "middle");
-
-/** @param {string} l */
-function signWords(l) {
-  const mine = [...WORDS.stores, ...WORDS.restaurants].filter((w) => firstLetter(w) === l);
-  return mine.length ? mine : WORDS.stores;
-}
 
 function play() {
   const { h, svg, screen, say, speak, celebrate, tone, boop, store } = ui;
@@ -526,41 +510,6 @@ function play() {
     if (Math.floor(i / 4) % 2 && feat?.id !== "bridge") quad(fog(pal.line), p1.x, p1.y, w1 * 0.03, p2.x, p2.y, w2 * 0.03);
   }
 
-  /** @param {number} i @param {DrawItem[]} list */
-  function propsFor(i, list) {
-    const feat = featureAt(i);
-    if (feat?.id === "bridge") {
-      if (i % 2 === 0) for (const side of [-1, 1]) list.push(/** @type {Prop} */ ({ z: i, kind: "post", rx: side * RW * 1.14 }));
-      return;
-    }
-    if (feat?.id === "cave") {
-      if (i % 4 === 0) list.push(/** @type {Prop} */ ({ z: i, kind: "arch", rx: 0 }));
-      if (i % 2 === 1) list.push({ z: i + 0.5, kind: "crystal", rx: (hash(i) < 0.5 ? -1 : 1) * RW * (1.3 + hash(i + 3)), u: hash(i + 9), word: "" });
-      return;
-    }
-    if (feat?.id === "rainbow") {
-      if (i % 3 === 0) list.push({ z: i, kind: "sparkle", rx: (hash(i) < 0.5 ? -1 : 1) * RW * (1.4 + hash(i + 5) * 2), u: hash(i + 2), word: "" });
-      return;
-    }
-    if (i % 3) return;
-    const u = hash(i);
-    if (u > 0.62) return;
-    const zone = propZone(zoneMix(i), hash(i + 1000));
-    const side = hash(i + 2000) < 0.5 ? -1 : 1;
-    const roll = hash(i + 3000);
-    /** @type {Record<ZoneKind, Prop["kind"]>} */
-    const kinds = {
-      town: roll < 0.45 ? "house" : roll < 0.65 ? "shop" : roll < 0.82 ? "mailbox" : "lamp",
-      nature: roll < 0.45 ? "pine" : roll < 0.7 ? "tree" : roll < 0.88 ? "flowers" : "rock",
-      mystic: roll < 0.4 ? "mushroom" : roll < 0.65 ? "crystal" : roll < 0.85 ? "orb" : "island",
-    };
-    const kind = kinds[KIND_OF[zone]];
-    const near = kind === "mailbox" || kind === "lamp" || kind === "flowers";
-    const far = kind === "house" || kind === "shop" || kind === "island";
-    const dist = near ? 1.22 + roll * 0.2 : far ? 2 + hash(i + 4000) * 1.2 : 1.4 + hash(i + 4000) * 1.6;
-    list.push({ z: i + 0.5, kind, zone, rx: side * RW * dist, u: hash(i + 5000), side, word: signs[Math.floor(hash(i + 6000) * signs.length)] });
-  }
-
   /** @param {Prop} p @param {number} now */
   function drawProp(p, now) {
     const g = at(p.rx, p.z, p.kind === "island" ? 4 + p.u * 2 : 0);
@@ -866,7 +815,7 @@ function play() {
     drawSky(pal, mix, now);
 
     props.length = 0;
-    for (let n = DRAW - 1; n >= 1; n--) propsFor(base + n, props);
+    for (let n = DRAW - 1; n >= 1; n--) props.push(...sceneryAt(base + n, signs));
     for (const row of rows) props.push({ z: row.z, kind: "row", row });
     props.push({ z: bz, kind: "bike" });
     props.sort((a, b) => b.z - a.z);

@@ -1,6 +1,7 @@
 /** @import { KeyShopKit, Props } from "../types/kit.js" */
 /** @import { Board, KeySpec, Mission, PaintedKey } from "../types/game.js" */
 import { KEYBOARD, PAINTS, FINISHES, shuffle, loadKeyboard, loadGallery, boardComplete, keyName, keyWord, makeKeyMission, missionDone, keyMeetsMission } from "./logic.js";
+import { mix, isLight, seededRng, rubbed, studioSize } from "./keyshop-logic.js";
 
 /** @type {KeyShopKit} */
 let ui;
@@ -146,23 +147,6 @@ const swishStop = safe(() => {
 
 // ---------- keycap faces ----------
 const RAINBOW = ["#ff4d5e", "#ff8a3d", "#ffd23f", "#36c275", "#3fa9f5", "#8f6bff", "#ff5ca8"];
-/** @param {string} hex */
-const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-/** @param {string} hex @param {string} other @param {number} t */
-const mix = (hex, other, t) => {
-  const a = rgbOf(hex);
-  const b = rgbOf(other);
-  return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
-};
-/** @param {string} hex */
-const isLight = (hex) => { const [r, g, b] = rgbOf(hex); return 0.299 * r + 0.587 * g + 0.114 * b > 150; };
-
-/** @param {string} str */
-function seededRng(str) {
-  let s = [...str].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 2147483647, 7) || 7;
-  return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-}
-
 
 /** @param {CanvasRenderingContext2D} g @param {number} w @param {number} h @param {PaintedKey} key */
 function drawFinish(g, w, h, { c, f }) {
@@ -452,9 +436,7 @@ function shop() {
     let finished = false;
     let usedPaint = false;
 
-    const aspect = spec.w / spec.h;
-    const CH = aspect < 1 ? 220 : aspect > 1.5 ? 130 : 170;
-    const CW = aspect < 1 ? 120 : Math.round(Math.min(310, CH * aspect));
+    const { w: CW, h: CH } = studioSize(spec);
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     const makeCanvas = () => ui.h("canvas", { class: "paint-canvas", width: Math.round(CW * dpr), height: Math.round(CH * dpr) });
     const sandCv = makeCanvas();
@@ -490,18 +472,8 @@ function shop() {
     const paintTools = ui.h("div", { class: "paint-tools", hidden: true });
 
     /** @param {CanvasRenderingContext2D} ctx @param {HTMLCanvasElement} canvas */
-    const coverage = (ctx, canvas) => {
-      const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      let hit = 0, all = 0;
-      const step = 6 * dpr;
-      for (let y = step / 2; y < canvas.height; y += step) {
-        for (let x = step / 2; x < canvas.width; x += step) {
-          all++;
-          if (d[(Math.floor(y) * canvas.width + Math.floor(x)) * 4 + 3] > 40) hit++;
-        }
-      }
-      return hit / all;
-    };
+    const coverage = (ctx, canvas) =>
+      rubbed(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, 6 * dpr);
     // The meter only shows progress; he decides when each step is done.
     const updateMeter = () => {
       const [ctx, canvas] = /** @type {[CanvasRenderingContext2D, HTMLCanvasElement]} */ (phase === "sand" ? [sg, sandCv] : [g, cv]);

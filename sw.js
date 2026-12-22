@@ -1,8 +1,8 @@
-const SHELL = "shell-v13";
+const SHELL = "shell-v14";
 const IMAGES = "images-v1";
 const SHELL_FILES = [
   "./", "index.html", "style.css", "manifest.webmanifest", "icon.svg",
-  "js/app.js", "js/data.js", "js/logic.js", "js/keyshop.js", "js/usmap.js",
+  "js/app.js", "js/data.js", "js/logic.js", "js/keyshop.js", "js/keyshop-logic.js", "js/usmap.js",
   "js/spotter.js", "js/spotter-logic.js", "js/lineup.js", "js/lineup-logic.js",
   "js/shopping.js", "js/shopping-logic.js", "js/pancake.js", "js/pancake-logic.js",
   "js/bike.js", "js/bike-logic.js",
