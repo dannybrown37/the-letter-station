@@ -1,5 +1,7 @@
+/** @import { Kit } from "../types/kit.js" */
+/** @import { Tycoon } from "../types/game.js" */
 import { STATES } from "./data.js";
-import { pick } from "./logic.js";
+import { pick, present } from "./logic.js";
 import {
   LEVELS, makeOrder, moneyChoices, money, moneyWords, loadTycoon, serve, upgrade, openStore, openCost, renameStore, renameBranch, storeName, chainBonus,
 } from "./tycoon-logic.js";
@@ -42,7 +44,9 @@ const CSS = `
 const TITLE = "Store Tycoon 🏪";
 const KEY = "tycoon";
 const SHOPPERS = ["🧑", "👩", "👨", "🧓", "👵", "👴", "🧑‍🦱", "👩‍🦰", "🧔", "👱"];
+/** @type {Kit} */
 let ui;
+/** @type {Tycoon} */
 let t;
 
 function addStyle() {
@@ -50,10 +54,13 @@ function addStyle() {
   document.head.append(Object.assign(document.createElement("style"), { id: "tycoon-css", textContent: CSS }));
 }
 
+/** @param {Tycoon} next */
 const save = (next) => { t = next; ui.store.set(KEY, t); };
+/** @param {Tycoon} base @param {string} code */
 const suggest = (base, code) => { const n = storeName(base, code); return n.length <= 20 ? n : STATES[code]; };
 const shopName = () => t.name || "My Store";
 
+/** @param {Kit} kit */
 export function tycoon(kit) {
   ui = kit;
   addStyle();
@@ -74,6 +81,7 @@ function header() {
 
 function nameButton() {
   const { h } = ui;
+  /** @type {HTMLButtonElement} */
   const btn = h("button", { class: "ty-rename store-name", "aria-label": `Rename ${shopName()}`, onclick: () => btn.replaceWith(nameEditor()) },
     shopName(), h("span", { class: "pen" }, "✏️"));
   return btn;
@@ -97,6 +105,7 @@ function nameEditor() {
   return row;
 }
 
+/** @param {{ title: string, start: string, okLabel: string, onOk: (raw: string) => void, onCancel: () => void }} step */
 function nameStep({ title, start, okLabel, onOk, onCancel }) {
   const { h, speak } = ui;
   const input = h("input", { class: "ty-name answer", type: "text", maxlength: "20", autocomplete: "off",
@@ -122,6 +131,7 @@ function setup() {
   const input = h("input", { class: "ty-name answer", type: "text", maxlength: "20", placeholder: "My Store", autocomplete: "off", autocapitalize: "words", spellcheck: "false" });
   input.value = t.name;
   const mapBox = h("div");
+  /** @param {string} code */
   const pickState = (code) => {
     const shop = input.value.trim().slice(0, 20);
     const base = { ...t, name: shop };
@@ -131,7 +141,7 @@ function setup() {
       okLabel: "✅ Open",
       onCancel: drawMap,
       onOk: (raw) => {
-        save(openStore(base, code, raw));
+        save(/** @type {Tycoon} */ (openStore(base, code, raw)));
         say(`${storeName(t, code)} is open in ${STATES[code]}! Here comes your first customer.`);
         counter(false);
       },
@@ -165,6 +175,7 @@ function counter(talk = true) {
     it.sale ? h("span", {}, h("s", {}, money(it.price)), " ", money(it.pay)) : h("span", {}, money(it.pay))));
   const receipt = h("div", { class: "ty-order" }, lines);
   const orderLine = `${order.items.map((it) => `${it.name}, ${moneyWords(it.pay)}`).join(". ")}.`;
+  /** @param {string} text @param {string} [sayText] */
   const asks = (text, sayText) => [h("div", { class: "ty-step" }, text), h("button", { class: "say", onclick: () => speak(sayText ?? text) }, "🔊 Hear it")];
 
   const scrollEnd = () => requestAnimationFrame(() => result.scrollIntoView({ behavior: "smooth", block: "end" }));
@@ -201,13 +212,14 @@ function counter(talk = true) {
     const bonus = chainBonus(t);
     save(serve(t, order));
     head.replaceWith(head = header());
-    head.querySelector(".ty-cash").classList.add("bump");
+    /** @type {Element} */ (head.querySelector(".ty-cash")).classList.add("bump");
     const next = LEVELS[t.level].upgrade;
-    result.replaceChildren(
+    result.replaceChildren(...present([
       bonus ? h("div", { class: "ty-bonus" }, `🏪 +$${bonus / 100} from your other stores!`) : null,
       h("div", { class: "ty-row" },
         h("button", { class: "next", onclick: () => counter() }, `${pick(SHOPPERS)} Next`),
-        h("button", { class: next != null && t.cash >= next ? "next" : "say", onclick: manage }, "🏗️ Grow")));
+        h("button", { class: next != null && t.cash >= next ? "next" : "say", onclick: manage }, "🏗️ Grow")),
+    ]));
     scrollEnd();
   }
 
@@ -232,6 +244,7 @@ function manage() {
   const mapBox = h("div");
   const drawMap = () => mapBox.replaceChildren(stateMap((c) => (t.states.includes(c) ? "var(--green)" : null), { onTap: tap }));
 
+  /** @param {string} code */
   function showHere(code) {
     const line = `${storeName(t, code)} is in ${STATES[code]}!`;
     note.replaceChildren(h("div", { class: "ty-here" }, line,
@@ -239,6 +252,7 @@ function manage() {
     speak(line);
   }
 
+  /** @param {string} code */
   function rename(code) {
     mapBox.replaceChildren(nameStep({
       title: `Rename your ${STATES[code]} store`,
@@ -246,13 +260,14 @@ function manage() {
       okLabel: "✅ Save",
       onCancel: drawMap,
       onOk: (raw) => {
-        save(renameBranch(t, code, raw));
+        save(/** @type {Tycoon} */ (renameBranch(t, code, raw)));
         drawMap();
         showHere(code);
       },
     }));
   }
 
+  /** @param {string} code */
   function tap(code) {
     if (t.states.includes(code)) { showHere(code); return; }
     const cost = openCost(t.states.length);
@@ -282,16 +297,16 @@ function manage() {
   const nextLv = LEVELS[t.level + 1];
   const up = nextLv
     ? h("button", {
-      class: t.cash >= lv.upgrade ? "ty-up ready" : "ty-up",
+      class: t.cash >= /** @type {number} */ (lv.upgrade) ? "ty-up ready" : "ty-up",
       onclick: () => {
         const next = upgrade(t);
-        if (!next) { speak(`You need ${moneyWords(lv.upgrade - t.cash)} more to become a ${nextLv.label}.`); return; }
+        if (!next) { speak(`You need ${moneyWords(/** @type {number} */ (lv.upgrade) - t.cash)} more to become a ${nextLv.label}.`); return; }
         save(next);
         confetti(40);
         say(`${shopName()} is now a ${nextLv.label}! Bigger orders, bigger sales.`);
         manage();
       },
-    }, `${nextLv.emoji} Become a ${nextLv.label}: ${money(lv.upgrade)}`)
+    }, `${nextLv.emoji} Become a ${nextLv.label}: ${money(/** @type {number} */ (lv.upgrade))}`)
     : h("div", { class: "ty-note" }, "🏆 Top level: Supercenter!");
 
   drawMap();

@@ -1,3 +1,4 @@
+/** @import { BikeRun, Feature, Gate, GateKind, GateResult, Palette, Rng, Row, Saved, TrackRow, Zone, ZoneKind, ZoneWeights } from "../types/game.js" */
 import { ALPHABET, pick, shuffle, wordsForLetter } from "./logic.js";
 
 export const MAX_CURVE = 0.004;
@@ -12,11 +13,13 @@ const EDGE = 0.92;
 const GRIP = 8;
 
 // Creeps up over the first few minutes, capped so rows stay at least 2 seconds apart.
+/** @param {boolean} reduced */
 export function rideSpeed(reduced, z = 0) {
   const ramp = Math.max(0, Math.min(1, z / SPEED_RAMP));
   return reduced ? 14 + ramp * (MAX_SPEED_GAIN / 2) : 20 + ramp * MAX_SPEED_GAIN;
 }
 
+/** @param {number[]} curve @param {number} from @param {number} to @param {number} step */
 function ease(curve, from, to, step) {
   for (let c = from; c !== to;) {
     c = to > c ? Math.min(to, c + step) : Math.max(to, c - step);
@@ -43,6 +46,7 @@ export function makeTrackStream(rng = Math.random, keep = 512) {
     side = -side;
   }
   return {
+    /** @param {number} i */
     at(i) {
       while (start + buf.length <= i) section();
       const stale = i - keep - start;
@@ -54,6 +58,7 @@ export function makeTrackStream(rng = Math.random, keep = 512) {
 }
 
 // The first two rows have one decoy so he learns the idea; then two. The target never sits where the last one did.
+/** @type {(letter: string, prevX: number | null, index: number, rng?: Rng) => Row} */
 export function makeRow(letter, prevX, index, rng = Math.random) {
   const count = index < 2 ? 2 : 3;
   const targetX = pick(LANES.filter((x) => x !== prevX), rng);
@@ -67,76 +72,93 @@ export function makeRow(letter, prevX, index, rng = Math.random) {
 }
 
 // A tap on one half moves one lane that way; a lane is "passed" once he's a little past its center.
+/** @param {number} x @param {number} dir */
 export function laneStep(x, dir) {
   const ahead = LANES.filter((l) => (dir < 0 ? l < x - 0.1 : l > x + 0.1));
-  if (!ahead.length) return dir < 0 ? LANES[0] : LANES.at(-1);
+  if (!ahead.length) return dir < 0 ? LANES[0] : /** @type {number} */ (LANES.at(-1));
   return dir < 0 ? Math.max(...ahead) : Math.min(...ahead);
 }
 
+/** @type {(row: Row, bikeX: number) => GateResult} */
 export function judgeGate(row, bikeX) {
   const gate = row.gates.find((g) => Math.abs(g.x - bikeX) <= GATE_HALF) ?? null;
-  return { kind: gate ? (gate.target ? "right" : "wrong") : "miss", gate };
+  return /** @type {GateResult} */ ({ kind: gate ? (gate.target ? "right" : "wrong") : "miss", gate });
 }
 
+/** @param {number} x @param {number} target @param {number} dt */
 export function steerToward(x, target, dt) {
   const goal = Math.max(-EDGE, Math.min(EDGE, target));
   return goal + (x - goal) * Math.exp(-GRIP * dt);
 }
 
+/** @type {(kind: GateKind, letter: string, row: Row, bikeX: number, hit: Gate | null) => string} */
 export function bikeLine(kind, letter, row, bikeX, hit) {
   if (kind === "right") return `${letter}! Great riding!`;
-  if (kind === "wrong") return `That was ${hit.letter}. Find ${letter}!`;
-  const target = row.gates.find((g) => g.target);
+  if (kind === "wrong") return `That was ${/** @type {Gate} */ (hit).letter}. Find ${letter}!`;
+  const target = /** @type {Gate} */ (row.gates.find((g) => g.target));
   return `${letter} was on the ${target.x < bikeX ? "left" : "right"}!`;
 }
 
 // Switch mode: one line per flag (a second say() would cut off the first), always ending on the next letter.
+/** @type {(kind: GateKind, letter: string, hit: Gate | null, next: string) => string} */
 export function switchLine(kind, letter, hit, next) {
-  const lead = kind === "right" ? `${letter}! ` : kind === "wrong" ? `That was ${hit.letter}. ` : "";
+  const lead = kind === "right" ? `${letter}! ` : kind === "wrong" ? `That was ${/** @type {Gate} */ (hit).letter}. ` : "";
   return `${lead}Next is ${next}.`;
 }
 
+/** @param {Rng} rng @param {string | null} except */
 export const bikeLetter = (rng = Math.random, except = null) =>
   pick(ALPHABET.filter((l) => l !== except && wordsForLetter(l, "snacks").length), rng);
 
+/** @param {string | null} prev */
 export const switchLetter = (prev, rng = Math.random) => pick(ALPHABET.filter((l) => l !== prev), rng);
 
+/** @param {string} letter */
 export const bikeSnack = (letter, rng = Math.random) => pick(wordsForLetter(letter, "snacks"), rng);
 
 export const START = 60;
+/** @param {number} i */
 export const rowZ = (i) => START + i * GATE_GAP;
 
+/** @type {(options: { letter: string, swap?: boolean, rng?: Rng }) => () => TrackRow} */
 export function makeRows({ letter, swap, rng = Math.random }) {
-  let index = 0, prevX = null, prev = null;
+  let index = 0, prevX = /** @type {number | null} */ (null), prev = /** @type {string | null} */ (null);
   return () => {
     const target = swap && prev ? switchLetter(prev, rng) : letter;
     const row = makeRow(target, prevX, index, rng);
-    prevX = row.gates.find((g) => g.target).x;
+    prevX = /** @type {Gate} */ (row.gates.find((g) => g.target)).x;
     prev = target;
     return { ...row, letter: target, z: rowZ(index), index: index++ };
   };
 }
 
+/** @type {() => BikeRun} */
 export const startRun = () => ({ caught: 0, hearts: HEARTS });
 
 // Any row passed without the target costs a helmet: with three flags across three lanes,
 // almost every miss goes through a wrong flag, so not counting those would make a run never end.
+/** @type {(run: BikeRun, kind: GateKind) => BikeRun} */
 export const scoreRow = (run, kind) => (kind === "right"
   ? { ...run, caught: run.caught + 1 }
   : { ...run, hearts: Math.max(0, run.hearts - 1) });
 
+/** @param {BikeRun} run */
 export const runOver = (run) => run.hearts === 0;
 
+/** @param {number} n */
 export const endLine = (n) => (n ? `What a ride! ${n} letter${n === 1 ? "" : "s"}!` : "What a ride! Let's go again!");
 
+/** @type {(saved: Saved) => Record<string, number>} */
 const bestOf = (saved) => (saved && typeof saved === "object" ? saved : {});
 
+/** @param {Saved} saved @param {string} mode */
 export function readBest(saved, mode) {
   const n = bestOf(saved)[mode];
   return Number.isFinite(n) ? n : 0;
 }
 
 // Old saves were a plain number counting something else (first-try flags out of 6), so they start fresh.
+/** @param {Saved} saved @param {string} mode @param {number} score */
 export function saveBest(saved, mode, score) {
   const best = { ...bestOf(saved) };
   const isNew = score > readBest(saved, mode);
@@ -146,26 +168,34 @@ export function saveBest(saved, mode, score) {
 
 // Scenery follows distance: town → nature → mystic, then it keeps looping through night town,
 // autumn forest, deep mystic and back, so a long ride keeps changing.
+/** @type {Zone[]} */
 export const ZONES = ["town", "nature", "mystic", "night", "autumn", "deep"];
+/** @type {Record<Zone, ZoneKind>} */
 export const KIND_OF = { town: "town", night: "town", nature: "nature", autumn: "nature", mystic: "mystic", deep: "mystic" };
+/** @type {ZoneKind[]} */
 const KINDS = ["town", "nature", "mystic"];
+/** @type {Zone[]} */
 const CYCLE = ["night", "autumn", "deep", "town", "nature", "mystic"];
 const FIRST_LAP = [120, 230];
 // A whole number of row gaps, so rows land at the same spots in every looped zone (never in a cave).
 const ZONE_LEN = 4 * GATE_GAP;
 export const BLEND = 40;
 
-export const zoneStart = (n) => (n === 0 ? -Infinity : n <= FIRST_LAP.length ? FIRST_LAP[n - 1] : FIRST_LAP.at(-1) + (n - 2) * ZONE_LEN);
+/** @param {number} n */
+export const zoneStart = (n) => (n === 0 ? -Infinity : n <= FIRST_LAP.length ? FIRST_LAP[n - 1] : /** @type {number} */ (FIRST_LAP.at(-1)) + (n - 2) * ZONE_LEN);
+/** @param {number} n */
 const zoneName = (n) => (n < 3 ? KINDS[n] : CYCLE[(n - 3) % CYCLE.length]);
 
+/** @param {number} z */
 function zoneIndex(z) {
   if (z < FIRST_LAP[0]) return 0;
   if (z < FIRST_LAP[1]) return 1;
   return 2 + Math.floor((z - FIRST_LAP[1]) / ZONE_LEN);
 }
 
+/** @type {(z: number) => ZoneWeights} */
 export function zoneMix(z) {
-  const mix = Object.fromEntries(ZONES.map((k) => [k, 0]));
+  const mix = /** @type {ZoneWeights} */ (Object.fromEntries(ZONES.map((k) => [k, 0])));
   const n = zoneIndex(z);
   const t = n ? Math.min(1, (z - zoneStart(n)) / BLEND) : 1;
   mix[zoneName(n)] += t;
@@ -173,11 +203,13 @@ export function zoneMix(z) {
   return mix;
 }
 
+/** @param {number} z */
 export function zoneAt(z) {
   const mix = zoneMix(z);
   return ZONES.reduce((a, b) => (mix[b] > mix[a] ? b : a));
 }
 
+/** @param {ZoneWeights} mix */
 export function kindMix(mix) {
   const out = { town: 0, nature: 0, mystic: 0 };
   for (const z of ZONES) out[KIND_OF[z]] += mix[z];
@@ -185,22 +217,25 @@ export function kindMix(mix) {
 }
 
 // u is a 0..1 hash: props mix stochastically through a blend, so the roadside changes a bit at a time.
+/** @type {(weights: ZoneWeights, u: number) => Zone} */
 export function propZone(weights, u) {
   let acc = 0;
   for (const z of ZONES) {
     acc += weights[z];
     if (u < acc) return z;
   }
-  return ZONES.findLast((z) => weights[z] > 0);
+  return /** @type {Zone} */ (ZONES.findLast((z) => weights[z] > 0));
 }
 
 // Offsets from the start of every zone of that kind (past the blend, clear of the rows).
+/** @type {Feature[]} */
 export const FEATURES = [
   { id: "bridge", kind: "nature", from: 56, to: 80 },
   { id: "rainbow", kind: "mystic", from: 62, to: 100 },
   { id: "cave", kind: "mystic", from: 120, to: 150 },
 ];
 
+/** @param {number} z */
 export function featureAt(z) {
   const n = zoneIndex(z);
   if (!n) return null;
@@ -208,14 +243,18 @@ export function featureAt(z) {
   return FEATURES.find((f) => f.kind === kind && d >= f.from && d < f.to) ?? null;
 }
 
+/** @param {string} hex */
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** @param {number[]} c */
 const hex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
 
+/** @param {string} a @param {string} b @param {number} t */
 export const mixColor = (a, b, t) => {
   const [x, y] = [rgb(a), rgb(b)];
   return hex(x.map((v, i) => v + (y[i] - v) * t));
 };
 
+/** @type {Record<Zone, Palette>} */
 export const PALETTES = {
   town: {
     skyTop: "#1d2447", skyMid: "#4b3a6b", skyLow: "#e08a5f", fog: "#8a6478",
@@ -249,9 +288,10 @@ export const PALETTES = {
   },
 };
 
+/** @type {(weights: ZoneWeights) => Palette} */
 export function blendPalette(weights) {
-  const out = {};
-  for (const key of Object.keys(PALETTES.town)) {
+  const out = /** @type {Palette} */ ({});
+  for (const key of /** @type {(keyof Palette)[]} */ (Object.keys(PALETTES.town))) {
     const c = [0, 0, 0];
     for (const z of ZONES) rgb(PALETTES[z][key]).forEach((v, i) => { c[i] += v * weights[z]; });
     out[key] = hex(c);

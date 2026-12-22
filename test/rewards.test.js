@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { starTrail, rewardLine, starMilestone, TRAIL_SIZE, shade } from "../js/logic.js";
+import { present, starTrail, rewardLine, starMilestone, TRAIL_SIZE, shade } from "../js/logic.js";
 
 // null lets tint() fall back to the home pink instead of writing a broken color.
 for (const [hex, t, expected] of [
@@ -47,4 +47,13 @@ for (const [args, expected] of [
   test(`rewardLine → ${expected}`, () => {
     assert.equal(rewardLine(args), expected);
   });
+}
+
+for (const [name, kids, expected] of [
+  ["null and undefined", [null, "a", undefined, "b"], ["a", "b"]],
+  ["null inside a list", [["a", null], "b"], ["a", "b"]],
+  ["nothing at all", [null], []],
+  ["empty text and zero stay", ["", 0], ["", 0]],
+]) {
+  test(`present drops missing pieces: ${name}`, () => assert.deepEqual(present(kids), expected));
 }

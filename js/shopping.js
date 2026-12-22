@@ -1,3 +1,5 @@
+/** @import { Kit } from "../types/kit.js" */
+/** @import { Store } from "../types/game.js" */
 import { makeShoppingTrip, matchList, listLine, SHOP_STORES, LIST_SIZE } from "./shopping-logic.js";
 
 const CSS = `
@@ -36,7 +38,8 @@ const CSS = `
 
 const TITLE = "Shopping Trip 🧺";
 const BY_NAME = [...SHOP_STORES].sort((a, b) => a.name.localeCompare(b.name));
-let shop = SHOP_STORES.find((s) => s.name === "Publix");
+let shop = /** @type {Store} */ (SHOP_STORES.find((s) => s.name === "Publix"));
+/** @type {Kit} */
 let ui;
 
 function addStyle() {
@@ -46,12 +49,14 @@ function addStyle() {
 
 const beep = () => ui.tone([1568], "square", 0.06);
 
+/** @param {Kit} kit */
 export function shopping(kit) {
   ui = kit;
   addStyle();
   aisle();
 }
 
+/** @param {Store} s */
 function storeTitle(s) {
   const { h, brandText } = ui;
   return h("div", { class: "shop-store" },
@@ -62,7 +67,9 @@ function storeTitle(s) {
 function aisle() {
   const { h, screen, say, speak, boop, tone, strip } = ui;
   const trip = makeShoppingTrip();
+  /** @type {Set<number>} */
   const got = new Set();
+  /** @type {string[]} */
   const cart = [];
   const rows = trip.list.map((item) => h("button", { class: "shop-item", onclick: () => speak(listLine(item)) },
     h("span", { class: "box", "aria-hidden": "true" }),
@@ -86,8 +93,8 @@ function aisle() {
         cart.push(word);
         b.classList.add("taken");
         rows[i].classList.add("got");
-        rows[i].querySelector(".box").textContent = "✓";
-        if (cart.length === 1) cartBox.lastChild.remove();
+        /** @type {Element} */ (rows[i].querySelector(".box")).textContent = "✓";
+        if (cart.length === 1) /** @type {ChildNode} */ (cartBox.lastChild).remove();
         cartBox.append(h("span", { class: "item" }, word));
         tone([660, 880], "sine", 0.08);
         if (got.size < LIST_SIZE) { say(`${word}! In the cart.`); return; }
@@ -116,6 +123,7 @@ function aisle() {
   say(prompt);
 }
 
+/** @param {string[]} cart */
 function register(cart) {
   const { h, screen, say, celebrate } = ui;
   let scanned = 0;

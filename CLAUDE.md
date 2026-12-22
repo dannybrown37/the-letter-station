@@ -6,7 +6,7 @@ Learning game for the user's son (autistic). Special interests: letters, The Lea
 
 - **Mobile first, phone only.** Portrait, ~390px wide. Exception: Key Shop may turn (`canTurn()` in app.js); its studio goes side by side in landscape (`.bench.studio`). No desktop app planned. Big tap targets (≥48px), no hover-only UI, `font-size: 16px` on inputs (stops iOS zoom).
 - **Pinch zoom stays on** (no `user-scalable=no`). `touch-action: manipulation` on `html` stops accidental double-tap zoom; drag surfaces (game canvases) use `touch-action: none`.
-- **No build step, no dependencies.** Plain HTML/CSS/ES modules. Installable PWA (`manifest.webmanifest`). Must work when hosted as static files.
+- **No build step, no runtime dependencies.** Plain HTML/CSS/ES modules. TypeScript is a dev tool only: it checks the JSDoc types and emits nothing. Installable PWA (`manifest.webmanifest`). Must work when hosted as static files.
 - **Kind feedback.** Wrong answers never end a round — he keeps tapping until he finds it (`choiceButtons` in `js/app.js`). No timers, no losing, no harsh sounds (sine/triangle only). Wrong taps look dimmed + dashed, never red.
   - Approved exception (user asked, Nov 2026): Bike Ride is endless and a run ends after 3 missed target letters (`HEARTS` helmets). Everything else stays kind: lost helmets go dim + dashed, soft sine/triangle sounds, a hint every miss, and the end card celebrates the score ("What a ride! 23 letters!"). Don't spread this to other games without asking.
 - **Rewards.** A right answer calls `celebrate(extra, fromEl, scored())`: ding, 20ms `navigator.vibrate` tick, confetti, a ⭐ that flies from `fromEl` to the top-bar count, one spoken line from `rewardLine()` (never two `say()`s in a row: the second cancels the first). Quiz cards show `streakLine()`: the 5-star trail (`starTrail`, session count, never drops on a wrong tap; full = party) plus the 🔥 streak text. Exception: run-based canvas games (pancake, bike) call `celebrate` once per finished run, not per hop/flag (user asked for one celebrate at the finish); per-step hits get a local ding + sparkle.
@@ -34,6 +34,7 @@ js/<game>.js          newer games (spotter, lineup, shopping): UI module, gets k
 js/usmap.js           US_VIEWBOX, US_PATHS (SVG path per state), US_LABELS (label point per state). Generated once from Wikimedia "Blank US Map (states only).svg" (CC0); AK/HI are insets. Don't hand-edit the paths
 js/app.js             DOM: h() + svg() helpers, speech/sounds/confetti, stars, screens, hash router
 scripts/lighthouse.ts Lighthouse floor for the published files (CI only, never shipped)
+types/*.d.ts          shared shapes (Store, Kit, Tycoon...) for the JSDoc types; never shipped
 test/*.test.js        node:test, table-driven, seeded RNG
 ```
 
@@ -88,6 +89,7 @@ To add a game: write a `run` function using `screen()`, add an entry to `GAMES`.
 - `npm start` — `python3 -m http.server 8080` (ES modules need http, not file://)
 - `npm test` — `node --test test/*.test.js`
 - `npm run coverage` — same tests, and fails below the line-coverage floor (`--test-coverage-lines` in package.json). Raise the floor, never lower it. It only counts files a test imports, so a new `*-logic.js` file needs its own test to show up.
+- `npm run typecheck` — `tsc` with `strict` over `js/` and `scripts/` (needs `npm ci` once). CI runs it before the tests. Types are JSDoc comments; shared shapes live in `types/`. Not covered: `sw.js` and `test/`. Don't pass `null` to `replaceChildren` (it prints "null"): wrap the list in `present()`.
 - `npm run lighthouse` — assembles `_site`, then `scripts/lighthouse.ts` (Node built-ins only): median of 3 mobile runs after a warm-up, floor 95 in performance, accessibility and best practices. `.github/workflows/lighthouse.yml` runs it on PRs that touch the app. Same script as tarn's; keep them in step. Never lower the floor.
 
 ## Workflow
@@ -96,7 +98,7 @@ To add a game: write a `run` function using `screen()`, add an entry to `GAMES`.
 - Screenshot at phone width (390x844) with headless Chrome, plus one at desktop width. Then look at the images. Emoji render as boxes in headless Chrome; that's expected, phones show them.
   `google-chrome --headless=new --disable-gpu --hide-scrollbars --window-size=390,844 --virtual-time-budget=5000 --screenshot=/tmp/shots/x.png "http://localhost:8080/#storeHunt"`
 - Git repo `dannybrown37/the-letter-station` (public); user handles git.
-- Hosted on GitHub Pages at https://letters.dannybrown.dev/ (custom domain set in Pages settings, not a CNAME file; the old https://dannybrown37.github.io/the-letter-station/ redirects there). `.github/workflows/pages.yml` runs `npm run coverage` on every PR and push to `main`, and deploys only from `main`. `npm run site` copies an explicit file list into `_site`, so add new top-level app files there (package.json) and to the paths in `lighthouse.yml`. Keep all paths relative so the app works at the root and under a subpath; `test/paths.test.js` enforces this and that `SHELL_FILES` lists every app file.
+- Hosted on GitHub Pages at https://letters.dannybrown.dev/ (custom domain set in Pages settings, not a CNAME file; the old https://dannybrown37.github.io/the-letter-station/ redirects there). `.github/workflows/pages.yml` runs `npm run typecheck` and `npm run coverage` on every PR and push to `main`, and deploys only from `main`. `npm run site` copies an explicit file list into `_site`, so add new top-level app files there (package.json) and to the paths in `lighthouse.yml`. Keep all paths relative so the app works at the root and under a subpath; `test/paths.test.js` enforces this and that `SHELL_FILES` lists every app file.
 
 ## Ideas backlog (user hasn't approved these yet)
 

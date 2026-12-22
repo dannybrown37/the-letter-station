@@ -1,7 +1,9 @@
+/** @import { ChoiceOptions, Kids, Kit, Props } from "../types/kit.js" */
+/** @import { BigNumber, BigQuizType, Character, Hotel, Passport, Store, Video } from "../types/game.js" */
 import { US_VIEWBOX, US_PATHS, US_LABELS } from "./usmap.js";
 import { BIG_NUMBERS, STATES, STORES, KINDS, CATEGORY_INFO, VIDEO_QUESTIONS, VIDEO_CHANNELS, SING_VIDEOS, LBB_CHARACTERS, SING_CHARACTERS, LEARNING_STATION_CHARACTERS, GONOODLE_CHARACTERS } from "./data.js";
 import {
-  ALPHABET, pick, shuffle, wordsForLetter, makeLetterQuestion,
+  ALPHABET, pick, present, shuffle, wordsForLetter, makeLetterQuestion,
   makeStoreQuestion, makeYesNoQuestion, storesInState, parseYouTubeId,
   checkLetterAnswer, firstLetter, isDeadThumb, mergeVideos, makeCharacterQuestion, makeMixedCharacterQuestion,
   bigNumberText, makeBigNumberQuestion, makeBalloonRound, HYATTS, makeHyattQuestion, roomNumber,
@@ -17,6 +19,7 @@ import { bike } from "./bike.js";
 import { tycoon } from "./tycoon.js";
 import { capitals } from "./capitals.js";
 
+/** @param {{ name: string }} a @param {{ name: string }} b */
 const byName = (a, b) => a.name.localeCompare(b.name);
 const STORES_AZ = [...STORES].sort(byName);
 
@@ -25,8 +28,8 @@ const canTurn = () => location.hash === "#keyShop";
 
 // iOS has no orientation lock; CSS turns the page back, this says which way the phone went.
 function trackTurn() {
-  screen.orientation?.lock?.(canTurn() ? "any" : "portrait").catch(() => {});
-  const angle = window.orientation ?? screen.orientation?.angle;
+  /** @type {any} */ (window.screen.orientation)?.lock?.(canTurn() ? "any" : "portrait").catch(() => {});
+  const angle = window.orientation ?? window.screen.orientation?.angle;
   const turn = canTurn() ? null : angle === 90 ? "left" : angle === -90 || angle === 270 ? "right" : null;
   if (turn) document.documentElement.dataset.turn = turn;
   else delete document.documentElement.dataset.turn;
@@ -35,54 +38,60 @@ trackTurn();
 addEventListener("orientationchange", trackTurn);
 addEventListener("resize", trackTurn);
 
-const app = document.getElementById("app");
-const titleEl = document.getElementById("title");
+const app = /** @type {HTMLElement} */ (document.getElementById("app"));
+const titleEl = /** @type {HTMLElement} */ (document.getElementById("title"));
 const COLORS = ["#ff5ca8", "#3fa9f5", "#36c275", "#ff8a3d", "#8f6bff", "#ffb800", "#00b8a9"];
 // Brand colors are often dark (Trader Joe's red); lighten them so they read on the dark theme.
+/** @param {string} color */
 const brandText = (color) => ({ color: `color-mix(in srgb, ${color} 60%, white)` });
 const CHEERS = ["Great job!", "You got it!", "Awesome!", "Super smart!", "Way to go!", "Yes! Amazing!", "High five!"];
 
 // ---------- tiny DOM helper (textContent only, so saved video titles can't inject HTML) ----------
+/** @type {Kit["h"]} */
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
-    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else if (k === "style") for (const [p, val] of Object.entries(v)) p.startsWith("--") ? el.style.setProperty(p, val) : (el.style[p] = val);
-    else if (k === "class") el.className = v;
-    else if (v !== false) el.setAttribute(k, v === true ? "" : v);
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), /** @type {EventListener} */ (v));
+    else if (k === "style") for (const [p, val] of Object.entries(/** @type {NonNullable<Props["style"]>} */ (v))) p.startsWith("--") ? el.style.setProperty(p, String(val)) : (/** @type {any} */ (el.style)[p] = val);
+    else if (k === "class") el.className = /** @type {string} */ (v);
+    else if (v !== false) el.setAttribute(k, v === true ? "" : /** @type {string} */ (v));
   }
   for (const kid of kids.flat()) if (kid != null) el.append(kid);
   return el;
 }
 
 // ---------- stars ----------
+/** @type {Kit["store"]} */
 const store = {
-  get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  get: (k, d) => { try { return JSON.parse(/** @type {string} */ (localStorage.getItem(k))) ?? d; } catch { return d; } },
   set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
 };
 let stars = store.get("stars", 0);
-const starEl = document.getElementById("star-count");
-starEl.textContent = stars;
+const starEl = /** @type {HTMLElement} */ (document.getElementById("star-count"));
+starEl.textContent = String(stars);
+const starBox = /** @type {HTMLElement} */ (starEl.parentElement);
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function bumpStars() {
-  starEl.parentElement.classList.remove("bump");
+  starBox.classList.remove("bump");
   void starEl.offsetWidth;
-  starEl.parentElement.classList.add("bump");
+  starBox.classList.add("bump");
 }
 
+/** @param {Element | null} from */
 function addStar(from) {
   stars += 1;
   store.set("stars", stars);
-  starEl.textContent = stars;
+  starEl.textContent = String(stars);
   flyStar(from, bumpStars);
 }
 
 // A star lifts off the answer he tapped and lands on the counter, so he sees where it went.
+/** @param {Element | null} from @param {() => void} land */
 function flyStar(from, land) {
   if (reducedMotion()) { land(); return; }
   const r = from?.isConnected ? from.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 };
-  const t = starEl.parentElement.getBoundingClientRect();
+  const t = starBox.getBoundingClientRect();
   const x = r.left + r.width / 2;
   const y = r.top + r.height / 2;
   const s = h("span", { class: "fly-star", style: { left: `${x}px`, top: `${y}px` } }, "⭐");
@@ -96,7 +105,7 @@ function flyStar(from, land) {
 
 // ---------- speech + sounds ----------
 let narration = store.get("narration", true);
-const narrationBtn = document.getElementById("narration-btn");
+const narrationBtn = /** @type {HTMLElement} */ (document.getElementById("narration-btn"));
 function showNarration() {
   narrationBtn.textContent = narration ? "🔊" : "🔇";
   narrationBtn.setAttribute("aria-label", narration ? "Talking on" : "Talking off");
@@ -112,10 +121,12 @@ narrationBtn.addEventListener("click", () => {
 showNarration();
 
 // say() is automatic narration and obeys the toggle; speak() is for taps that ask to hear something.
+/** @param {string} text */
 function say(text) {
   if (narration) speak(text);
 }
 
+/** @param {string} text */
 function speak(text) {
   if (!("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
@@ -125,19 +136,21 @@ function speak(text) {
   speechSynthesis.speak(u);
 }
 
+/** @type {AudioContext | undefined} */
 let audio;
+/** @type {Kit["tone"]} */
 function tone(freqs, type = "sine", step = 0.11) {
   try {
-    audio ??= new AudioContext();
+    const ctx = (audio ??= new AudioContext());
     freqs.forEach((f, i) => {
-      const osc = audio.createOscillator();
-      const gain = audio.createGain();
-      const t = audio.currentTime + i * step;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = ctx.currentTime + i * step;
       osc.type = type;
       osc.frequency.value = f;
       gain.gain.setValueAtTime(0.18, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + step * 1.8);
-      osc.connect(gain).connect(audio.destination);
+      osc.connect(gain).connect(ctx.destination);
       osc.start(t);
       osc.stop(t + step * 2);
     });
@@ -148,7 +161,7 @@ const boop = () => tone([300, 220], "triangle", 0.15);
 const buzz = () => { try { navigator.vibrate?.(20); } catch { /* haptics are a bonus */ } };
 
 function confetti(n = 18) {
-  const box = document.getElementById("confetti");
+  const box = /** @type {HTMLElement} */ (document.getElementById("confetti"));
   const bits = ["⭐", "🎉", "🔤", "🛒", "🍔", "🎈", "✨", "🅰️", "🅱️"];
   for (let i = 0; i < n; i++) {
     const s = h("span", { style: { left: `${Math.random() * 100}%`, animationDelay: `${Math.random() * 0.4}s` } }, pick(bits));
@@ -157,6 +170,7 @@ function confetti(n = 18) {
   }
 }
 
+/** @type {Kit["celebrate"]} */
 function celebrate(extra = "", from = null, party = false) {
   ding();
   buzz();
@@ -187,12 +201,14 @@ const streakLine = () => h("div", { class: "trail-line" },
     Array.from({ length: TRAIL_SIZE }, (_, i) => h("span", { class: i < trail % TRAIL_SIZE ? "on" : "" }, "⭐"))),
   h("span", { class: "streak" }, streak >= 2 ? `🔥 ${streak} in a row!` : ""));
 
+/** @param {string} text */
 function sayButton(text) {
   return h("button", { class: "say", onclick: () => speak(text) }, "🔊 Hear it");
 }
 
 // Wrong taps never end the round — he keeps trying until he finds it.
-function choiceButtons(choices, { label = (c) => c, isRight, onRight, rightLine, wrongLine, cols = 1 }) {
+/** @type {Kit["choiceButtons"]} */
+function choiceButtons(choices, { label = (/** @type {any} */ c) => c, isRight, onRight, rightLine, wrongLine, cols = 1 }) {
   let done = false;
   const wrap = h("div", { class: cols === 2 ? "choices two" : "choices" });
   for (const c of choices) {
@@ -218,6 +234,7 @@ function choiceButtons(choices, { label = (c) => c, isRight, onRight, rightLine,
   return wrap;
 }
 
+/** @param {() => void} fn */
 function nextButton(fn) {
   return h("button", { class: "next", onclick: fn }, "Next ➡️");
 }
@@ -229,9 +246,10 @@ document.addEventListener("focusout", () => setTimeout(() => document.documentEl
 window.visualViewport?.addEventListener("resize", () => { if (isTyping()) window.scrollTo(0, 0); });
 window.visualViewport?.addEventListener("scroll", () => { if (isTyping() && window.scrollY) window.scrollTo(0, 0); });
 
+/** @type {Kit["screen"]} */
 function screen(title, ...kids) {
   titleEl.textContent = title;
-  app.replaceChildren(...kids.flat().filter((k) => k != null));
+  app.replaceChildren(...present(kids));
   window.scrollTo(0, 0);
 }
 
@@ -259,6 +277,7 @@ const GAMES = [
 ];
 
 // Shared helpers for the games that live in their own modules.
+/** @returns {Kit} */
 function kit() {
   return { h, svg, screen, say, speak, celebrate, boop, tone, confetti, stateMap, strip, sayButton, brandText, COLORS, store, choiceButtons, streakLine, nextButton, audio: () => (audio ??= new AudioContext()) };
 }
@@ -276,11 +295,12 @@ function home() {
       }, h("span", { class: "big" }, g.emoji), h("span", {}, g.label)))));
 }
 
+/** @type {Kit["svg"]} */
 function svg(tag, attrs = {}, ...kids) {
   const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [k, v] of Object.entries(attrs)) {
-    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else if (v != null && v !== false) el.setAttribute(k, v);
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), /** @type {EventListener} */ (v));
+    else if (v != null && v !== false) el.setAttribute(k, /** @type {string} */ (v));
   }
   for (const kid of kids.flat()) if (kid != null) el.append(kid);
   return el;
@@ -290,14 +310,18 @@ function svg(tag, attrs = {}, ...kids) {
 const SMALL_STATES = ["VT", "NH", "MA", "RI", "CT", "NJ", "DE", "MD"];
 
 // Map of the US. paint(code) returns a color to light that state, or null.
+/** @type {Kit["stateMap"]} */
 function stateMap(paint, { onTap, ring, mark, label } = {}) {
+  /** @param {string} code @param {string} base */
   const cls = (code, base) => [base, paint(code) ? "on" : "", code === ring ? "ring" : "", mark?.(code) ?? ""].filter(Boolean).join(" ");
+  /** @type {(code: string) => (e: KeyboardEvent) => void} */
   const onKey = (code) => (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
     onTap?.(code);
   };
   // Later shapes paint over earlier ones, so outlined states go last or their outline hides under a neighbor.
+  /** @param {string} code */
   const rank = (code) => (code === ring ? 2 : mark?.(code) ? 1 : 0);
   const codes = Object.keys(US_PATHS).sort((a, b) => rank(a) - rank(b));
   const shapes = codes.map((code) => svg("path", {
@@ -311,7 +335,7 @@ function stateMap(paint, { onTap, ring, mark, label } = {}) {
     onkeydown: onKey(code),
   }, svg("title", {}, STATES[code])));
   const labels = codes.filter((code) => label && label(code) !== code).map((code) =>
-    svg("text", { x: US_LABELS[code][0], y: US_LABELS[code][1], class: "us-label", "text-anchor": "middle", "dominant-baseline": "central" }, label(code)));
+    svg("text", { x: US_LABELS[code][0], y: US_LABELS[code][1], class: "us-label", "text-anchor": "middle", "dominant-baseline": "central" }, label?.(code)));
   return h("div", { class: "us-map" },
     svg("svg", { viewBox: US_VIEWBOX, class: "us-map-svg", role: "group", "aria-label": "Map of the states" }, shapes, labels),
     h("div", { class: "small-states" }, SMALL_STATES.map((code) => h("button", {
@@ -322,6 +346,7 @@ function stateMap(paint, { onTap, ring, mark, label } = {}) {
     }, label?.(code) ?? code))));
 }
 
+/** @type {Kit["strip"]} */
 const strip = (kids, cls = "") => {
   const el = h("div", { class: `strip ${cls}` }, kids);
   requestAnimationFrame(() => el.querySelector(".on")?.scrollIntoView({ inline: "center", block: "nearest" }));
@@ -330,18 +355,21 @@ const strip = (kids, cls = "") => {
 
 // ---------- store pictures (Wikipedia, cached on the device, emoji if none) ----------
 const IMG_CACHE_KEY = "storeImages";
-const imgCache = store.get(IMG_CACHE_KEY, {});
+const imgCache = store.get(IMG_CACHE_KEY, /** @type {Record<string, string>} */ ({}));
 
+/** @param {Store} s */
 async function storeImageUrl(s) {
-  if (s.wiki in imgCache) return imgCache[s.wiki];
-  const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(s.wiki)}`);
+  const wiki = /** @type {string} */ (s.wiki);
+  if (wiki in imgCache) return imgCache[wiki];
+  const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(wiki)}`);
   if (!res.ok) return "";
   const data = await res.json();
-  imgCache[s.wiki] = data.thumbnail?.source ?? "";
+  imgCache[wiki] = data.thumbnail?.source ?? "";
   store.set(IMG_CACHE_KEY, imgCache);
-  return imgCache[s.wiki];
+  return imgCache[wiki];
 }
 
+/** @param {Store} s */
 function storePicture(s) {
   const box = h("div", { class: "store-pic" }, h("span", { class: "giant" }, s.emoji));
   storeImageUrl(s).then((src) => {
@@ -351,23 +379,29 @@ function storePicture(s) {
   return box;
 }
 
+/** @param {Store} s */
 const kindLine = (s) => `${s.name} is a ${KINDS[s.kind].label.toLowerCase()}, ${KINDS[s.kind].blurb}.`;
 
+/** @param {Store} s */
 function kindBadge(s) {
   const k = KINDS[s.kind];
   return h("button", { class: "kind", onclick: () => speak(kindLine(s)) }, `${k.emoji} ${k.label}`);
 }
 
+/** @param {Store} s @param {Kids[]} extra */
 function storeHeader(s, ...extra) {
   return h("div", { class: "store-row" },
     storePicture(s),
     h("div", {}, h("div", { class: "store-name", style: brandText(s.color) }, s.name), kindBadge(s), ...extra));
 }
 
+/** @param {string} word */
 const article = (word) => (/^[AEIOU]/i.test(word) ? "an" : "a");
+/** @param {string} word */
 const aOrAn = (word) => `${article(word)} ${word}`;
 
 // Big chains read better as "every state except ..." than a wall of 47 chips.
+/** @type {(s: Store, highlight: string) => Kids} */
 function footprint(s, highlight) {
   const missing = Object.keys(STATES).filter((c) => !s.states.includes(c));
   if (missing.length === 0) return h("div", { class: "prompt", style: brandText(s.color) }, `${s.name} is in all 50 states! 🎉`);
@@ -380,10 +414,12 @@ function footprint(s, highlight) {
   ];
 }
 
+/** @param {Store} s @param {string} c */
 const hasLine = (s, c) => (s.states.includes(c) ? `Yes! ${STATES[c]} has ${s.name}` : `No, ${STATES[c]} doesn't have ${s.name}`);
 
+/** @param {HTMLElement} result @param {Kids[]} kids */
 function showResult(result, ...kids) {
-  result.replaceChildren(...kids);
+  result.replaceChildren(...present(kids));
   requestAnimationFrame(() => result.scrollIntoView({ behavior: "smooth", block: "end" }));
 }
 
@@ -447,6 +483,7 @@ function yesNo() {
   say(`${kindLine(q.store)} ${prompt}`);
 }
 
+/** @type {{ category: string | null, letter: string | null }} */
 let trainSettings = { category: null, letter: null };
 function letterTrain() {
   const q = makeLetterQuestion(Math.random, {
@@ -475,6 +512,7 @@ function letterTrain() {
   input.focus();
 }
 
+/** @param {ReturnType<typeof makeLetterQuestion>} q @param {string} kind */
 function typedAnswerForm(q, kind) {
   const input = h("input", {
     class: "answer", type: "text", autocomplete: "off", autocapitalize: "words", spellcheck: "false",
@@ -493,7 +531,7 @@ function typedAnswerForm(q, kind) {
       if (status === "empty") return;
       if (status === "right") {
         done = true;
-        input.value = word;
+        input.value = /** @type {string} */ (word);
         input.readOnly = true;
         input.classList.add("right");
         submit.textContent = "Next ➡️";
@@ -515,6 +553,7 @@ function typedAnswerForm(q, kind) {
   return { form, input };
 }
 
+/** @param {string} [letter] */
 function letterExplorer(letter) {
   if (!letter) {
     screen("ABC Explorer 🔤",
@@ -553,13 +592,14 @@ function letterExplorer(letter) {
 let explorerCat = Object.keys(CATEGORY_INFO)[0];
 
 let finderMode = "store";
+/** @param {Store | string} [selected] */
 function storeFinder(selected) {
   const tabs = h("div", { class: "tabs" },
     h("button", { class: finderMode === "store" ? "on" : "", onclick: () => { finderMode = "store"; storeFinder(); } }, "🛒 Pick a store"),
     h("button", { class: finderMode === "state" ? "on" : "", onclick: () => { finderMode = "state"; storeFinder(); } }, "🗺️ Pick a state"));
 
   if (finderMode === "store") {
-    const s = selected ?? STORES_AZ[0];
+    const s = /** @type {Store | undefined} */ (selected) ?? STORES_AZ[0];
     screen("Where Is It? 🗺️", tabs,
       strip(STORES_AZ.map((st) =>
         h("button", {
@@ -574,7 +614,7 @@ function storeFinder(selected) {
     return;
   }
 
-  const code = selected ?? "FL";
+  const code = /** @type {string | undefined} */ (selected) ?? "FL";
   const here = storesInState(code).sort(byName);
   screen("Where Is It? 🗺️", tabs,
     h("div", { class: "card compact" },
@@ -594,26 +634,36 @@ function storeFinder(selected) {
 // ---------- Hyatt Hotels ----------
 const HYATTS_AZ = [...HYATTS].sort(byName);
 const HYATT_TITLE = "Hyatt Hotels 🏨";
+/** @type {"map" | "quiz" | "stay" | "count"} */
 let hyattMode = "map";
-let hyattBrand = HYATTS_AZ.find((s) => s.name === "Hyatt Regency");
+let hyattBrand = /** @type {Hotel} */ (HYATTS_AZ.find((s) => s.name === "Hyatt Regency"));
+/** @type {string | null} */
 let hyattState = null;
+/** @type {string | null} */
 let tripState = null;
+/** @param {string} code */
 const hyattsIn = (code) => HYATTS_AZ.filter((s) => s.states.includes(code));
+/** @param {number} n @param {string} word */
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** @param {Hotel} s */
 const hotelsLine = (s) => `${s.name} has ${plural(s.hotels, "hotel")} in the U.S.`;
+/** @param {Hotel} s @param {() => void} onclick */
 const brandChip = (s, onclick, on = true) =>
   h("button", { class: on ? "chip on" : "chip", style: on ? { background: s.color } : {}, onclick }, `${s.emoji} ${s.name}`);
 
 function hyattGame() {
   const tabs = h("div", { class: "tabs" },
-    [["map", "🗺️ Map"], ["quiz", "❓ Quiz"], ["stay", "🛎️ Stay"], ["count", "📊 Count"]].map(([k, lbl]) =>
+    /** @type {[mode: typeof hyattMode, label: string][]} */ ([["map", "🗺️ Map"], ["quiz", "❓ Quiz"], ["stay", "🛎️ Stay"], ["count", "📊 Count"]]).map(([k, lbl]) =>
       h("button", { class: hyattMode === k ? "on" : "", onclick: () => { hyattMode = k; hyattGame(); } }, lbl)));
   ({ map: hyattMap, quiz: hyattQuiz, stay: hyattStay, count: hyattCount })[hyattMode](tabs);
 }
 
+/** @param {HTMLElement} tabs @param {Hotel | string} [picked] */
 function hyattMap(tabs, picked) {
-  if (HYATTS.includes(picked)) hyattBrand = picked;
-  else if (STATES[picked]) hyattState = picked;
+  const brand = HYATTS.find((s) => s === picked);
+  const state = typeof picked === "string" ? picked : null;
+  if (brand) hyattBrand = brand;
+  else if (state) hyattState = state;
   const b = hyattBrand;
   const here = hyattState ? hyattsIn(hyattState) : [];
   screen(HYATT_TITLE, tabs,
@@ -628,14 +678,16 @@ function hyattMap(tabs, picked) {
             ? h("div", { class: "chips small" }, here.map((s) => brandChip(s, () => hyattMap(tabs, s))))
             : h("div", { class: "sub" }, "No Hyatts on our list here yet.")]
         : h("div", { class: "sub" }, "Tap a state to see its Hyatts!")));
-  if (HYATTS.includes(picked)) say(`${hotelsLine(b)} It's in ${plural(b.states.length, "state")}.`);
-  else if (STATES[picked]) say(here.length ? `${STATES[hyattState]} has ${listWords(here.map((s) => s.name))}.` : `${STATES[hyattState]} doesn't have a Hyatt on our list.`);
+  if (brand) say(`${hotelsLine(b)} It's in ${plural(b.states.length, "state")}.`);
+  else if (state) say(here.length ? `${STATES[state]} has ${listWords(here.map((s) => s.name))}.` : `${STATES[state]} doesn't have a Hyatt on our list.`);
 }
 
+/** @param {HTMLElement} tabs */
 function hyattQuiz(tabs) {
   const q = makeHyattQuestion();
   const result = h("div", { class: "reveal" });
   const again = () => nextButton(hyattGame);
+  /** @param {Hotel} c */
   const name = (c) => `${c.emoji} ${c.name}`;
   let top = null;
   let prompt;
@@ -662,7 +714,7 @@ function hyattQuiz(tabs) {
     });
   } else {
     prompt = "Which Hyatt has more hotels?";
-    const other = q.choices.find((c) => c !== q.answer);
+    const other = /** @type {Hotel} */ (q.choices.find((c) => c !== q.answer));
     btns = choiceButtons(q.choices, {
       cols: 2,
       label: name,
@@ -678,6 +730,7 @@ function hyattQuiz(tabs) {
   say(prompt);
 }
 
+/** @param {Hotel[]} list */
 function countBars(list) {
   const max = Math.max(...list.map((s) => s.hotels));
   return h("div", { class: "card bars" }, list.map((s) =>
@@ -687,15 +740,18 @@ function countBars(list) {
       h("span", { class: "bar", style: { "--w": `${Math.max(3, (s.hotels / max) * 100)}%`, "--c": s.color } }))));
 }
 
+/** @param {HTMLElement} tabs */
 function hyattCount(tabs) {
   const ranked = [...HYATTS].sort((a, b) => b.hotels - a.hotels);
   screen(HYATT_TITLE, tabs,
     h("div", { class: "prompt" }, "How many Hyatts?"),
     h("div", { class: "sub" }, "Hotels in the U.S. · tap one to hear it"),
     countBars(ranked));
-  say(`${ranked[0].name} has the most: ${ranked[0].hotels} hotels! ${ranked.at(-1).name} has just ${ranked.at(-1).hotels}.`);
+  const fewest = ranked[ranked.length - 1];
+  say(`${ranked[0].name} has the most: ${ranked[0].hotels} hotels! ${fewest.name} has just ${fewest.hotels}.`);
 }
 
+/** @param {HTMLElement} tabs @param {{ state?: string | null, brand?: Hotel }} step */
 function hyattStay(tabs, step = {}) {
   if (step.state !== undefined) tripState = step.state;
   if (!tripState) {
@@ -731,6 +787,7 @@ function hyattStay(tabs, step = {}) {
   celebrate(`Welcome to ${b.name} in ${STATES[tripState]}! You are in room ${room}, on floor ${Math.floor(room / 100)}.`);
 }
 
+/** @param {string[]} xs */
 const listWords = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")}, and ${xs.at(-1)}`);
 
 // ---------- Road Trip ----------
@@ -806,6 +863,7 @@ function passportBook() {
 
 const TRAVEL_LINES = { start: "Let's start in", drive: "Let's drive to", fly: "That's far! Let's fly to" };
 
+/** @param {Passport} p @param {string} to */
 function travel(p, to) {
   const mode = travelMode(p.at, to);
   if (mode === "here") { tripStop(to); return; }
@@ -819,6 +877,7 @@ function travel(p, to) {
   say(line);
 }
 
+/** @param {string} code */
 function tripStop(code) {
   const p = loadTrip();
   p.at = code;
@@ -826,14 +885,14 @@ function tripStop(code) {
   const name = STATES[code];
   const q = makeTripStop(Math.random, code);
   const result = h("div", { class: "reveal" });
-  const opts = { isRight: (c) => c === q.answer };
+  const opts = /** @type {ChoiceOptions<any>} */ ({ isRight: (c) => c === q.answer });
   let prompt;
   if (q.type === "store") {
     prompt = `Which one is in ${name}?`;
-    Object.assign(opts, { label: (c) => `${c.emoji} ${c.name}`, rightLine: (c) => `${name} has ${c.name}!`, wrongLine: (c) => `Not ${c.name}. Try again!` });
+    Object.assign(opts, /** @type {Partial<ChoiceOptions<Store>>} */ ({ label: (c) => `${c.emoji} ${c.name}`, rightLine: (c) => `${name} has ${c.name}!`, wrongLine: (c) => `Not ${c.name}. Try again!` }));
   } else if (q.type === "letter") {
     prompt = `${name} starts with ${q.letter}. Which one starts with ${q.letter} too?`;
-    Object.assign(opts, { cols: 2, rightLine: (c) => `${c} starts with ${q.letter}, just like ${name}!` });
+    Object.assign(opts, /** @type {Partial<ChoiceOptions<string>>} */ ({ cols: 2, rightLine: (c) => `${c} starts with ${q.letter}, just like ${name}!` }));
   } else {
     prompt = "Which sentence is right?";
     // Reading a wrong sentence aloud would teach the wrong form.
@@ -869,7 +928,8 @@ function tripStop(code) {
 }
 
 // ---------- video station ----------
-const loadVideos = () => store.get("videos", []);
+const loadVideos = () => store.get("videos", /** @type {Video[]} */ ([]));
+/** @param {Video[]} v */
 const saveVideos = (v) => store.set("videos", v);
 
 function videoStation() {
@@ -879,6 +939,7 @@ function videoStation() {
   const titleIn = h("input", { placeholder: "Name (like: Blippi at the store)", maxlength: "60" });
   const qIn = h("textarea", { rows: "3", placeholder: "Your own questions, one per line (optional)" });
 
+  /** @param {Video} v */
   const removeVideo = (v) => {
     if (confirm(`Remove "${v.title}"?`)) { saveVideos(videos.filter((x) => x.id !== v.id)); videoStation(); }
   };
@@ -914,7 +975,10 @@ function videoStation() {
         h("div", { class: "row", onclick: () => playVideo(v) },
           h("img", {
             src: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`, alt: "",
-            onload: (e) => { if (isDeadThumb(e.target.naturalWidth, e.target.naturalHeight)) e.target.closest(".row").hidden = true; },
+            onload: (e) => {
+              const img = /** @type {HTMLImageElement} */ (e.target);
+              if (isDeadThumb(img.naturalWidth, img.naturalHeight)) /** @type {HTMLElement} */ (img.closest(".row")).hidden = true;
+            },
           }),
           h("span", {}, v.title))))
       : h("div", { class: "card empty-tv" },
@@ -929,6 +993,7 @@ function videoStation() {
     parent);
 }
 
+/** @param {Video} v */
 function playVideo(v) {
   const bank = shuffle([...v.questions, ...shuffle(VIDEO_QUESTIONS)]);
   let i = 0;
@@ -946,12 +1011,13 @@ function playVideo(v) {
       h("div", { class: "sub" }, "🧠 Think about it!"),
       qText,
       h("div", { class: "choices two", style: { marginTop: "14px" } },
-        h("button", { class: "choice", onclick: () => speak(qText.textContent) }, "🔊 Again"),
-        h("button", { class: "choice yes", style: { fontSize: "1.3rem", minHeight: "72px" }, onclick: (e) => { celebrate("Great thinking!", e.currentTarget); i += 1; show(); } }, "I answered! ⭐"))),
+        h("button", { class: "choice", onclick: () => speak(/** @type {string} */ (qText.textContent)) }, "🔊 Again"),
+        h("button", { class: "choice yes", style: { fontSize: "1.3rem", minHeight: "72px" }, onclick: (e) => { celebrate("Great thinking!", /** @type {Element} */ (e.currentTarget)); i += 1; show(); } }, "I answered! ⭐"))),
     h("button", { class: "next", onclick: () => { location.hash = "videoStation"; } }, "📺 More videos"));
   qText.textContent = bank[0];
 }
 
+/** @param {Character} c @param {string} cls */
 function friendPic(c, cls) {
   const box = h("span", { class: `friend-pic ${cls}` }, c.emoji);
   const img = h("img", {
@@ -964,6 +1030,7 @@ function friendPic(c, cls) {
   return box;
 }
 
+/** @type {[id: string, label: string, list: Character[]][]} */
 const FRIEND_SETS = [
   ["lbb", "⭐ LBB", LBB_CHARACTERS],
   ["sing", "🎤 Sing", SING_CHARACTERS],
@@ -972,8 +1039,9 @@ const FRIEND_SETS = [
 ];
 let friendSet = "lbb";
 
+/** @param {Character} [selected] */
 function friendsScreen(selected) {
-  const list = FRIEND_SETS.find(([k]) => k === friendSet)[2];
+  const list = /** @type {typeof FRIEND_SETS[0]} */ (FRIEND_SETS.find(([k]) => k === friendSet))[2];
   const c = selected ?? list[0];
   const blurb = `This is ${c.name}! ${c.name} is ${c.what}. ${c.facts.join(" ")}`;
   screen("Friends ⭐",
@@ -1000,6 +1068,7 @@ function friendsScreen(selected) {
   if (selected) say(blurb);
 }
 
+/** @type {[id: string, label: string, list: Character[] | null][]} */
 const GUESS_WHO_SETS = [
   ["mix", "🎲 Mixed", null],
   ["sing", "🎤 Sing", SING_CHARACTERS],
@@ -1010,7 +1079,7 @@ const GUESS_WHO_SETS = [
 let guessWhoSet = "mix";
 
 function guessWho() {
-  const list = GUESS_WHO_SETS.find(([k]) => k === guessWhoSet)[2];
+  const list = /** @type {typeof GUESS_WHO_SETS[0]} */ (GUESS_WHO_SETS.find(([k]) => k === guessWhoSet))[2];
   const q = list ? makeCharacterQuestion(list) : makeMixedCharacterQuestion([SING_CHARACTERS, LBB_CHARACTERS, LEARNING_STATION_CHARACTERS, GONOODLE_CHARACTERS]);
   const prompt = `${q.clue} Who am I?`;
   const result = h("div");
@@ -1039,9 +1108,11 @@ function guessWho() {
   say(prompt);
 }
 
+/** @type {string | null} */
 let popLetter = null;
 const POP_CASES = [["upper", "ABC"], ["lower", "abc"], ["mix", "AaBb"]];
 let popCase = "upper";
+/** @param {string} l */
 const popShow = (l) => (popCase === "lower" || (popCase === "mix" && Math.random() < 0.5) ? l.toLowerCase() : l);
 const pop = () => tone([990, 660], "triangle", 0.05);
 
@@ -1094,6 +1165,7 @@ function letterPop() {
   say(`${prompt} Find the letter ${target}.`);
 }
 
+/** @param {Element} el */
 function burst(el) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const r = el.getBoundingClientRect();
@@ -1108,6 +1180,7 @@ function burst(el) {
 }
 
 // Each group of three zeros gets its own color so he can count the groups.
+/** @param {BigNumber} n */
 function rainbowNumber(n) {
   const text = bigNumberText(n.zeros);
   const size = text.length > 40 ? "small" : text.length > 9 ? "mid" : "";
@@ -1115,8 +1188,10 @@ function rainbowNumber(n) {
     text.split(",").map((g, i, all) => h("span", { style: { color: COLORS[i % COLORS.length] } }, g + (i < all.length - 1 ? "," : ""))));
 }
 
+/** @param {BigNumber} n */
 const zerosLine = (n) => (n.zeros === 1 ? "1 zero" : `${n.zeros} zeros`);
 
+/** @param {BigNumber} n */
 function bigFactCard(n) {
   return h("div", { class: "card" },
     h("div", { class: "giant" }, n.emoji),
@@ -1136,8 +1211,10 @@ function bigNumbers() {
   bigMode === "climb" ? bigClimb(tabs) : bigQuiz(tabs);
 }
 
+/** @param {HTMLElement} tabs */
 function bigClimb(tabs) {
   const n = BIG_NUMBERS[bigIndex];
+  /** @param {number} d */
   const step = (d) => { bigIndex += d; bigNumbers(); };
   const top = bigIndex === BIG_NUMBERS.length - 1;
   screen("Big Numbers 🔢",
@@ -1154,12 +1231,14 @@ function bigClimb(tabs) {
   say(`${n.name}! That's a one with ${zerosLine(n)}. ${n.fact}`);
 }
 
+/** @type {Record<BigQuizType, (q: { answer: BigNumber }) => string>} */
 const BIG_PROMPTS = {
   name: () => "What is this number called?",
   number: (q) => `Which one is ${q.answer.name}?`,
   zeros: (q) => `How many zeros are in ${q.answer.name}?`,
   bigger: () => "Which number is bigger?",
 };
+/** @type {Record<BigQuizType, (c: BigNumber) => string>} */
 const BIG_LABELS = {
   name: (c) => c.name,
   number: (c) => bigNumberText(c.zeros),
@@ -1167,6 +1246,7 @@ const BIG_LABELS = {
   bigger: (c) => c.name,
 };
 
+/** @param {HTMLElement} tabs */
 function bigQuiz(tabs) {
   const q = makeBigNumberQuestion();
   const prompt = BIG_PROMPTS[q.type](q);
@@ -1204,14 +1284,15 @@ function route() {
 }
 
 // Each game's top bar (and the phone's status bar) wears its home-tile color, so he can tell where he is.
-const themeMeta = document.querySelector('meta[name="theme-color"]');
+const themeMeta = /** @type {HTMLMetaElement} */ (document.querySelector('meta[name="theme-color"]'));
 const HOME_TINT = themeMeta.content;
+/** @param {string} [color] */
 function tint(color) {
   const bar = (color && shade(color, 0.78)) || HOME_TINT;
   document.documentElement.style.setProperty("--topbar", bar);
   themeMeta.content = bar;
 }
-document.getElementById("home-btn").addEventListener("click", () => { location.hash = ""; });
+/** @type {HTMLElement} */ (document.getElementById("home-btn")).addEventListener("click", () => { location.hash = ""; });
 window.addEventListener("hashchange", route);
 route();
 navigator.serviceWorker?.register("sw.js");

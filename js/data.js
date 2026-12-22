@@ -1,3 +1,5 @@
+/** @import { BigNumber, Character, Store, Video } from "../types/game.js" */
+/** @type {Record<string, string>} */
 export const STATES = {
   AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California",
   CO: "Colorado", CT: "Connecticut", DE: "Delaware", FL: "Florida", GA: "Georgia",
@@ -11,6 +13,7 @@ export const STATES = {
   VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming",
 };
 
+/** @type {Record<string, { label: string, emoji: string, blurb: string }>} */
 export const KINDS = {
   grocery: { label: "Grocery store", emoji: "🛒", blurb: "a place to buy food" },
   gas: { label: "Gas station", emoji: "⛽", blurb: "gas for the car, plus snacks" },
@@ -24,9 +27,11 @@ export const KINDS = {
 };
 
 const ALL = Object.keys(STATES);
+/** @param {string[]} codes */
 const allExcept = (...codes) => ALL.filter((c) => !codes.includes(c));
 
 // Footprints are approximate (chains open and close stores); researched Oct 2026.
+/** @type {Store[]} */
 export const STORES = [
   { name: "Publix", wiki: "Publix", emoji: "🛒", color: "#3d8b37", kind: "grocery", states: ["FL", "GA", "AL", "SC", "TN", "NC", "VA", "KY"] },
   { name: "H-E-B", wiki: "H-E-B", emoji: "🛒", color: "#e31837", kind: "grocery", states: ["TX"] },
@@ -87,6 +92,7 @@ export const STORES = [
   { name: "Culver's", wiki: "Culver's", emoji: "🍦", color: "#005daa", kind: "restaurant", states: ["AL", "AZ", "AR", "CO", "FL", "GA", "ID", "IL", "IN", "IA", "KS", "KY", "MI", "MN", "MO", "NE", "NC", "ND", "OH", "SC", "SD", "TN", "TX", "UT", "WI", "WY"] },
 ];
 
+/** @type {Record<string, string[]>} */
 export const WORDS = {
   stores: [
     "Ace Hardware", "Academy Sports", "Acme", "Albertsons", "Aldi", "Amazon", "American Eagle", "AutoZone",
@@ -180,6 +186,7 @@ for (const s of STORES) {
   if (/^[a-z]/i.test(s.name) && !list.includes(s.name)) list.push(s.name);
 }
 
+/** @type {Record<string, { label: string, emoji: string }>} */
 export const CATEGORY_INFO = {
   stores: { label: "Stores", emoji: "🏬" },
   restaurants: { label: "Restaurants", emoji: "🍟" },
@@ -205,6 +212,7 @@ export const VIDEO_QUESTIONS = [
 // Seed shelf the parent can extend. Search links avoid hard-coding video IDs that may go away.
 // Official uploads (Movieclips, Illumination, Universal, Netflix), checked via YouTube oEmbed Oct 2026.
 // Dead ones get hidden at runtime by isDeadThumb.
+/** @type {(clip: string[]) => Video} */
 const singClip = ([id, title]) => ({ id, title, questions: [] });
 export const SING_VIDEOS = [
   ["WDAlAqy9WUM", "Sing: Open the Doors"],
@@ -248,6 +256,7 @@ export const VIDEO_CHANNELS = [
 // from the user's son (no official source found), picture from the official Rooster Song video.
 // Pictures: `video` = official LBB YouTube video whose thumbnail shows the character (oEmbed-checked,
 // Oct 2026); `x` = where the character sits across the thumbnail, in %, for the round crop.
+/** @type {Character[]} */
 export const LBB_CHARACTERS = [
   { id: "mia", video: "ah4fw2u0Wdc", x: 50, name: "Mia", emoji: "👧", color: "#ff5ca8", what: "a girl who loves to sing",
     facts: ["Mia is the star of Little Baby Bum.", "She is Baby Max's big sister.", "She wears a striped shirt and headphones.", "She turns everyday things into songs!"],
@@ -291,6 +300,7 @@ export const LBB_CHARACTERS = [
 ];
 
 // Sing / Sing 2 characters. Pictures reuse SING_VIDEOS thumbnails (already oEmbed-checked); `x` = crop focus %.
+/** @type {Character[]} */
 export const SING_CHARACTERS = [
   { id: "buster", video: "ukl9qBvRXfc", x: 58, name: "Buster Moon", emoji: "🐨", color: "#3fa9f5", what: "a koala who runs a theater",
     facts: ["Buster Moon is a koala.", "He owns the Moon Theater.", "He puts on a big singing contest!", "Buster never gives up."],
@@ -329,6 +339,7 @@ export const SING_CHARACTERS = [
 
 // The Learning Station (Melbourne, FL kids' band). Facts from Wikipedia and learningstationmusic.com (Oct 2026).
 // Picture: official "Tony Chestnut" cartoon thumbnail; their hats are labeled DON, LAURIE, JAN.
+/** @type {Character[]} */
 export const LEARNING_STATION_CHARACTERS = [
   { id: "don", video: "9tD68-MC5ZI", x: 4, zoom: 1.8, name: "Don", emoji: "🎸", color: "#3fa9f5", what: "a singer in The Learning Station",
     facts: ["Don sings songs in The Learning Station.", "Don and Laurie started the band in Connecticut.", "The band moved to Melbourne, Florida!", "Don and Laurie are married."],
@@ -348,6 +359,7 @@ export const LEARNING_STATION_CHARACTERS = [
 // Nova Stemsteen (official, but no official video found that names them, so no sure picture), Tangy Bodangy, Freckles
 // Sinclair and the other old app Champs (found only on fan sites). The first Blazer Fresh trio was Xavier, Rasheem and
 // Arnstar; the names here are the 2.0 trio in the picture.
+/** @type {Character[]} */
 export const GONOODLE_CHARACTERS = [
   { id: "mcpufferson", video: "07K64_CjWSI", x: 92, zoom: 1.2, name: "McPufferson", emoji: "🐰", color: "#8f6bff", what: "a bouncy purple Champ",
     facts: ["McPufferson is part bouncy ball and part bunny rabbit!", "McPufferson has the most energy of all the Champs.", "McPufferson lives in the Purple Palace.", "The Purple Palace has a library inside."],
@@ -385,6 +397,7 @@ const ILLIONS = ["Thousand", "Million", "Billion", "Trillion", "Quadrillion", "Q
   "Trevigintillion", "Quattuorvigintillion", "Quinvigintillion", "Sexvigintillion", "Septenvigintillion", "Octovigintillion",
   "Novemvigintillion", "Trigintillion", "Untrigintillion", "Duotrigintillion"];
 const STEP_EMOJI = ["⬆️", "🪜", "🎈"];
+/** @type {Record<number, string[]>} */
 const BIG_FACTS = {
   0: ["👃", "You have one nose!"],
   1: ["🖐️", "You have ten fingers. Count them!"],
@@ -407,6 +420,7 @@ const BIG_FACTS = {
   30: ["🦠", "There are about 5 nonillion tiny bacteria on Earth!"],
   33: ["🔟", "A decillion is a one with 33 zeros!"],
 };
+/** @param {number} zeros */
 const stepFact = (zeros) => {
   const unit = ILLIONS[Math.floor(zeros / 3) - 1];
   const unitPlural = unit.toLowerCase() + "s";
@@ -414,11 +428,13 @@ const stepFact = (zeros) => {
   if (zeros % 3 === 2) return `One hundred ${unitPlural}! That's ten times bigger than ten ${unitPlural}.`;
   return `One ${unit.toLowerCase()} is a thousand ${ILLIONS[zeros / 3 - 2].toLowerCase()}s!`;
 };
+/** @param {number} zeros */
 const bigName = (zeros) => {
   if (zeros < 3) return ["One", "Ten", "One Hundred"][zeros];
   const unit = ILLIONS[Math.floor(zeros / 3) - 1];
   return `${["One", "Ten", "One Hundred"][zeros % 3]} ${unit}`;
 };
+/** @type {BigNumber[]} */
 export const BIG_NUMBERS = [
   ...Array.from({ length: 100 }, (_, zeros) => {
     const [emoji, fact] = BIG_FACTS[zeros] ?? [STEP_EMOJI[zeros % 3], stepFact(zeros)];
@@ -436,6 +452,7 @@ MO:AR IL IA KS KY NE OK TN|MT:ID ND SD WY|NE:CO IA KS MO SD WY|NV:AZ CA ID OR UT
 NY:CT MA NJ PA VT|NC:GA SC TN VA|ND:MN MT SD|OH:IN KY MI PA WV|OK:AR CO KS MO NM TX|OR:CA ID NV WA|PA:DE MD NJ NY OH WV
 RI:CT MA|SC:GA NC|SD:IA MN MT NE ND WY|TN:AL AR GA KY MS MO NC VA|TX:AR LA NM OK|UT:AZ CO ID NV WY|VT:MA NH NY
 VA:KY MD NC TN WV|WA:ID OR|WV:KY MD OH PA VA|WI:IL IA MI MN|WY:CO ID MT NE SD UT`;
+/** @type {Record<string, string[]>} */
 export const STATE_NEIGHBORS = Object.fromEntries(BORDERS.trim().split(/[|\n]/).map((e) => {
   const [code, list] = e.split(":");
   return [code, list ? list.split(" ") : []];

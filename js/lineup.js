@@ -1,3 +1,4 @@
+/** @import { Kids, Kit } from "../types/kit.js" */
 import { CATEGORY_INFO } from "./data.js";
 import { makeLineUp, lineUpHint, LINEUP_SIZE } from "./lineup-logic.js";
 
@@ -25,10 +26,12 @@ const CSS = `
 .lu-word.nope { animation: shake .4s; }
 `;
 
+/** @type {[tricky: boolean, label: string][]} */
 const TABS = [[false, "🔤 ABC"], [true, "🧐 Tricky"]];
 const TITLE = "ABC Line Up 🔠";
 const COLORS = ["#ff5ca8", "#3fa9f5", "#36c275", "#ff8a3d"];
 let tricky = false;
+/** @type {Kit} */
 let ui;
 
 function addStyle() {
@@ -37,12 +40,14 @@ function addStyle() {
 }
 
 // Underline the letter that decides the order: the first one, or the second on Tricky.
+/** @type {(h: Kit["h"], word: string, nth: number) => Kids} */
 function marked(h, word, nth) {
   let seen = -1;
   const i = [...word].findIndex((ch) => /[a-z0-9]/i.test(ch) && ++seen === nth);
   return i < 0 ? word : [word.slice(0, i), h("i", {}, word[i]), word.slice(i + 1)];
 }
 
+/** @param {Kit} kit */
 export function lineUp(kit) {
   ui = kit;
   addStyle();
@@ -62,6 +67,7 @@ function play() {
   const result = h("div");
 
   const words = h("div", { class: "lu-words" }, round.words.map((w) => {
+    /** @type {HTMLButtonElement} */
     const b = h("button", {
       class: "lu-word",
       onclick: () => {
