@@ -1,6 +1,8 @@
+/** @import { CapitalQuestion, CapitalType, Rng } from "../types/game.js" */
 import { STATES } from "./data.js";
 import { neighbors, pick, shuffle } from "./logic.js";
 
+/** @type {Record<string, string>} */
 export const CAPITALS = {
   AL: "Montgomery", AK: "Juneau", AZ: "Phoenix", AR: "Little Rock", CA: "Sacramento",
   CO: "Denver", CT: "Hartford", DE: "Dover", FL: "Tallahassee", GA: "Atlanta",
@@ -15,6 +17,7 @@ export const CAPITALS = {
 };
 
 // Well-known cities people guess instead of the capital. The classic trap, so it's always a choice.
+/** @type {Record<string, string | undefined>} */
 export const FAMOUS_CITY = {
   AK: "Anchorage", CA: "Los Angeles", CT: "Bridgeport", DE: "Wilmington", FL: "Miami",
   IL: "Chicago", KS: "Wichita", KY: "Louisville", LA: "New Orleans", ME: "Portland",
@@ -25,12 +28,15 @@ export const FAMOUS_CITY = {
   VT: "Burlington", WA: "Seattle", WI: "Milwaukee",
 };
 
+/** @type {CapitalType[]} */
 export const CAPITAL_TYPES = ["capital", "state"];
 const CODES = Object.keys(STATES);
 const CHOICES = 4;
 
+/** @param {string} code */
 export const capitalLine = (code) => `The capital of ${STATES[code]} is ${CAPITALS[code]}.`;
 
+/** @param {string[]} first @param {string[]} pool @param {Rng} rng */
 function fill(first, pool, rng) {
   const out = [...new Set(first)];
   for (const x of shuffle(pool, rng)) {
@@ -40,6 +46,7 @@ function fill(first, pool, rng) {
   return shuffle(out, rng);
 }
 
+/** @type {(rng?: Rng, type?: CapitalType, code?: string) => CapitalQuestion} */
 export function makeCapitalQuestion(rng = Math.random, type = pick(CAPITAL_TYPES, rng), code = pick(CODES, rng)) {
   if (type === "capital") {
     const answer = CAPITALS[code];
@@ -59,9 +66,10 @@ export function makeCapitalQuestion(rng = Math.random, type = pick(CAPITAL_TYPES
   };
 }
 
+/** @param {CapitalQuestion} q @param {string} choice */
 export function capitalWrongLine(q, choice) {
   if (q.type === "state") return `${CAPITALS[q.code]} is not in ${STATES[choice]}. Try again!`;
   if (choice === FAMOUS_CITY[q.code]) return `${choice} is a big city in ${STATES[q.code]}, but it's not the capital. Try again!`;
-  const home = CODES.find((c) => CAPITALS[c] === choice);
+  const home = /** @type {string} */ (CODES.find((c) => CAPITALS[c] === choice));
   return `${choice} is the capital of ${STATES[home]}. Try again!`;
 }

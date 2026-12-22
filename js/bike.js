@@ -1,3 +1,5 @@
+/** @import { Kit } from "../types/kit.js" */
+/** @import { DrawItem, LiveRow, Palette, Prop, ZoneKind, ZoneWeights } from "../types/game.js" */
 import { WORDS } from "./data.js";
 import { firstLetter, shuffle } from "./logic.js";
 import {
@@ -33,6 +35,7 @@ const CSS = `
 `;
 
 const TITLE = "Bike Ride 🚲";
+/** @type {[swap: boolean, lower: boolean, label: string][]} */
 const TABS = [[false, false, "ABC"], [false, true, "abc"], [true, false, "Switch"]];
 const HEART = "M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.6 4.5c2.2 0 3.6 1.3 5.4 3.3 1.8-2 3.2-3.3 5.4-3.3 3.6 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z";
 const RW = 2;
@@ -44,16 +47,19 @@ const SLOPE = 0.12;
 const RAINBOW = ["#ff6b6b", "#ffb347", "#ffe066", "#7be07b", "#5ec8ff", "#b48cff"];
 const FLAG_COLORS = ["#e94b6a", "#3fa9f5", "#8f6bff", "#ff8a3d", "#00a99b", "#d6408f", "#2fb36a"];
 
+/** @type {Kit} */
 let ui;
 let lower = false;
 let swap = false;
-let letter = null;
+/** @type {string} */
+let letter = /** @type {any} */ (null);
 
 function addStyle() {
   if (document.getElementById("bike-css")) return;
   document.head.append(Object.assign(document.createElement("style"), { id: "bike-css", textContent: CSS }));
 }
 
+/** @param {Kit} kit */
 export function bike(kit) {
   ui = kit;
   addStyle();
@@ -61,15 +67,20 @@ export function bike(kit) {
   play();
 }
 
+/** @param {number} i */
 const hash = (i) => {
   let x = (i * 374761393) ^ 0x5bd1e995;
   x = Math.imul(x ^ (x >>> 13), 1274126177);
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 };
+/** @param {number} z */
 const roadY = (z) => -SLOPE * z + 3 * Math.sin(z / 60) + 1.5 * Math.sin(z / 23);
+/** @param {number} v */
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
+/** @param {number} x */
 const laneName = (x) => (x < 0 ? "left" : x > 0 ? "right" : "middle");
 
+/** @param {string} l */
 function signWords(l) {
   const mine = [...WORDS.stores, ...WORDS.restaurants].filter((w) => firstLetter(w) === l);
   return mine.length ? mine : WORDS.stores;
@@ -78,9 +89,11 @@ function signWords(l) {
 function play() {
   const { h, svg, screen, say, speak, celebrate, tone, boop, store } = ui;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** @param {string} l */
   const show = (l) => (lower ? l.toLowerCase() : l);
   const mode = swap ? "switch" : "letter";
   const track = makeTrackStream();
+  /** @param {number} i */
   const curveAt = (i) => track.at(i);
   const nextRow = makeRows({ letter, swap });
   const snack = bikeSnack(letter);
@@ -112,6 +125,7 @@ function play() {
   const heartEls = Array.from({ length: HEARTS }, () => svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: HEART })));
   const hearts = h("div", { class: "bk-hearts", role: "img" }, heartEls);
   const done = h("div");
+  /** @type {string | null} */
   let shown = null;
   const drawTarget = () => {
     const l = target();
@@ -125,7 +139,7 @@ function play() {
     shown = l;
   };
   const drawHud = () => {
-    countEl.textContent = run.caught;
+    countEl.textContent = String(run.caught);
     heartEls.forEach((el, i) => el.classList.toggle("lost", i >= run.hearts));
     hearts.setAttribute("aria-label", `${run.hearts} of ${HEARTS} helmets left`);
     drawTarget();
@@ -141,7 +155,7 @@ function play() {
     h("div", { class: "bk-stage" }, canvas, hint),
     done);
 
-  const ctx = canvas.getContext("2d");
+  const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
   let W = 0, H = 0, F = 0, HZ = 0;
   let looping = true;
   const size = () => {
@@ -161,20 +175,26 @@ function play() {
   const onHide = () => hum(!document.hidden && state === "ride");
   document.addEventListener("visibilitychange", onHide);
 
+  /** @type {"ready" | "ride" | "finish" | "done"} */
   let state = "ready";
   let camZ = 0, v = 0, x = 0, targetX = 0, lean = 0, pedal = 0, bgX = 0;
   let wobble = 0, shake = 0;
   let run = startRun();
+  /** @type {LiveRow[]} */
   const rows = [];
   let upcoming = nextRow();
+  /** @type {{ x: number, y: number, vx: number, vy: number, t0: number, hue: number }[]} */
   let sparks = [];
+  /** @type {{ text: string, color: string, t0: number } | null} */
   let popup = null;
+  /** @type {{ o: OscillatorNode, g: GainNode } | null} */
   let osc = null;
   let last = performance.now();
   drawTabs();
   drawHud();
   say(`${promptLine()} Tap to go.`);
 
+  /** @param {boolean} on */
   function hum(on) {
     try {
       if (on && !osc) {
@@ -199,6 +219,7 @@ function play() {
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   let pressed = false;
   let downX = 0, dragging = false;
+  /** @param {PointerEvent} e */
   const frac = (e) => {
     const r = canvas.getBoundingClientRect();
     return (e.clientX - r.left) / r.width;
@@ -237,6 +258,7 @@ function play() {
     }
   }
 
+  /** @param {LiveRow} row @param {number} now */
   function judge(row, now) {
     row.judged = true;
     const r = judgeGate(row, x);
@@ -292,12 +314,15 @@ function play() {
   }
 
   // Blended palettes per road segment, dropped once the camera passes them.
+  /** @type {Map<number, Palette>} */
   const palettes = new Map();
   let paletteFloor = 0;
+  /** @type {(i: number) => Palette} */
   const paletteAt = (i) => {
     if (!palettes.has(i)) palettes.set(i, blendPalette(zoneMix(i)));
-    return palettes.get(i);
+    return /** @type {Palette} */ (palettes.get(i));
   };
+  /** @param {number} below */
   const dropPalettes = (below) => {
     for (; paletteFloor < below; paletteFloor++) palettes.delete(paletteFloor);
   };
@@ -316,12 +341,14 @@ function play() {
     }
   }
 
+  /** @param {number} z */
   const centerAt = (z) => {
     const f = z - base, n = Math.floor(f);
     if (n < 0 || n > DRAW) return 0;
     return xs[n] + (xs[n + 1] - xs[n]) * (f - n);
   };
 
+  /** @param {number} wx @param {number} wy @param {number} z */
   function project(wx, wy, z) {
     const dz = z - camZ;
     if (dz < 0.3) return null;
@@ -329,12 +356,16 @@ function play() {
     return { x: W / 2 + (wx - camX) * s, y: HZ - (wy - camY) * s, s, dz };
   }
   // Inverts the bike's projection (the camera follows it part way) so the bike settles under the finger.
+  /** @param {number} u */
   const underFinger = (u) => ((u - 0.5) * W / (F / AHEAD) - centerAt(camZ + AHEAD)) / (RW * (1 - CAM_FOLLOW));
+  /** @param {number} rx @param {number} z */
   const at = (rx, z, lift = 0) => project(centerAt(z) + rx, roadY(z) + lift, z);
+  /** @param {number} dz */
   const fade = (dz) => clamp01((DRAW - dz) / 40);
 
   const STARS = Array.from({ length: 70 }, (_, i) => ({ x: hash(i * 7 + 1), y: hash(i * 7 + 2), r: 0.6 + hash(i * 7 + 3) * 1.4 }));
 
+  /** @param {Palette} pal @param {ZoneWeights} zones @param {number} now */
   function drawSky(pal, zones, now) {
     const mix = kindMix(zones);
     const g = ctx.createLinearGradient(0, 0, 0, HZ + 40);
@@ -377,7 +408,7 @@ function play() {
         ctx.globalAlpha = mix.mystic * tw;
         ctx.beginPath(); ctx.arc(((st.x * W * 1.2 - bgX * 0.05) % W + W) % W, st.y * HZ, st.r, 0, Math.PI * 2); ctx.fill();
       }
-      for (const [k, color] of [[0, "#5affc8"], [1, zones.deep > zones.mystic ? "#ffd23f" : "#ff7ae0"], [2, "#7ab8ff"]]) {
+      for (const [k, color] of /** @type {[number, string][]} */ ([[0, "#5affc8"], [1, zones.deep > zones.mystic ? "#ffd23f" : "#ff7ae0"], [2, "#7ab8ff"]])) {
         ctx.globalAlpha = zones.mystic * 0.28 + zones.deep * 0.45;
         ctx.strokeStyle = color;
         ctx.lineWidth = 16 - k * 3;
@@ -396,7 +427,9 @@ function play() {
     drawBackdrop(pal, mix, zones.night);
   }
 
+  /** @param {Palette} pal @param {Record<ZoneKind, number>} mix @param {number} night */
   function drawBackdrop(pal, mix, night) {
+    /** @param {number} k */
     const shift = (k) => ((-bgX * k) % W + W) % W;
     if (mix.town > 0.01) {
       for (let rep = -1; rep <= 1; rep++) {
@@ -450,6 +483,7 @@ function play() {
     ctx.fill();
   }
 
+  /** @param {string} c @param {number} x1 @param {number} y1 @param {number} w1 @param {number} x2 @param {number} y2 @param {number} w2 */
   function quad(c, x1, y1, w1, x2, y2, w2) {
     ctx.fillStyle = c;
     ctx.beginPath();
@@ -457,6 +491,7 @@ function play() {
     ctx.fill();
   }
 
+  /** @param {number} n */
   function drawSegment(n) {
     const i = base + n;
     const pal = paletteAt(i);
@@ -465,6 +500,7 @@ function play() {
     const feat = featureAt(i);
     const stripe = Math.floor(i / 3) % 2;
     const fogT = clamp01(p1.dz / DRAW) ** 1.6;
+    /** @param {string} c */
     const fog = (c) => mixColor(c, pal.fog, fogT);
     const w1 = p1.s * RW, w2 = p2.s * RW;
     const ground = feat?.id === "bridge" ? (stripe ? "#2f7aa8" : "#2a6f9a")
@@ -490,19 +526,20 @@ function play() {
     if (Math.floor(i / 4) % 2 && feat?.id !== "bridge") quad(fog(pal.line), p1.x, p1.y, w1 * 0.03, p2.x, p2.y, w2 * 0.03);
   }
 
+  /** @param {number} i @param {DrawItem[]} list */
   function propsFor(i, list) {
     const feat = featureAt(i);
     if (feat?.id === "bridge") {
-      if (i % 2 === 0) for (const side of [-1, 1]) list.push({ z: i, kind: "post", rx: side * RW * 1.14 });
+      if (i % 2 === 0) for (const side of [-1, 1]) list.push(/** @type {Prop} */ ({ z: i, kind: "post", rx: side * RW * 1.14 }));
       return;
     }
     if (feat?.id === "cave") {
-      if (i % 4 === 0) list.push({ z: i, kind: "arch", rx: 0 });
-      if (i % 2 === 1) list.push({ z: i + 0.5, kind: "crystal", rx: (hash(i) < 0.5 ? -1 : 1) * RW * (1.3 + hash(i + 3)), u: hash(i + 9) });
+      if (i % 4 === 0) list.push(/** @type {Prop} */ ({ z: i, kind: "arch", rx: 0 }));
+      if (i % 2 === 1) list.push({ z: i + 0.5, kind: "crystal", rx: (hash(i) < 0.5 ? -1 : 1) * RW * (1.3 + hash(i + 3)), u: hash(i + 9), word: "" });
       return;
     }
     if (feat?.id === "rainbow") {
-      if (i % 3 === 0) list.push({ z: i, kind: "sparkle", rx: (hash(i) < 0.5 ? -1 : 1) * RW * (1.4 + hash(i + 5) * 2), u: hash(i + 2) });
+      if (i % 3 === 0) list.push({ z: i, kind: "sparkle", rx: (hash(i) < 0.5 ? -1 : 1) * RW * (1.4 + hash(i + 5) * 2), u: hash(i + 2), word: "" });
       return;
     }
     if (i % 3) return;
@@ -511,6 +548,7 @@ function play() {
     const zone = propZone(zoneMix(i), hash(i + 1000));
     const side = hash(i + 2000) < 0.5 ? -1 : 1;
     const roll = hash(i + 3000);
+    /** @type {Record<ZoneKind, Prop["kind"]>} */
     const kinds = {
       town: roll < 0.45 ? "house" : roll < 0.65 ? "shop" : roll < 0.82 ? "mailbox" : "lamp",
       nature: roll < 0.45 ? "pine" : roll < 0.7 ? "tree" : roll < 0.88 ? "flowers" : "rock",
@@ -523,17 +561,22 @@ function play() {
     list.push({ z: i + 0.5, kind, zone, rx: side * RW * dist, u: hash(i + 5000), side, word: signs[Math.floor(hash(i + 6000) * signs.length)] });
   }
 
+  /** @param {Prop} p @param {number} now */
   function drawProp(p, now) {
     const g = at(p.rx, p.z, p.kind === "island" ? 4 + p.u * 2 : 0);
     if (!g) return;
     const s = g.s;
     ctx.globalAlpha = fade(g.dz);
+    /** @param {string} c @param {number} x0 @param {number} y0 @param {number} w @param {number} hgt */
     const rect = (c, x0, y0, w, hgt) => { ctx.fillStyle = c; ctx.fillRect(g.x + x0 * s, g.y - (y0 + hgt) * s, w * s, hgt * s); };
+    /** @param {string} c @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 @param {number} x2 @param {number} y2 */
     const tri = (c, x0, y0, x1, y1, x2, y2) => {
       ctx.fillStyle = c;
       ctx.beginPath(); ctx.moveTo(g.x + x0 * s, g.y - y0 * s); ctx.lineTo(g.x + x1 * s, g.y - y1 * s); ctx.lineTo(g.x + x2 * s, g.y - y2 * s); ctx.fill();
     };
+    /** @param {string} c @param {number} cx @param {number} cy @param {number} r */
     const dot = (c, cx, cy, r) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(g.x + cx * s, g.y - cy * s, Math.max(0.5, r * s), 0, Math.PI * 2); ctx.fill(); };
+    /** @param {string} c @param {number} cx @param {number} cy @param {number} r */
     const glow = (c, cx, cy, r) => {
       const rg = ctx.createRadialGradient(g.x + cx * s, g.y - cy * s, 0, g.x + cx * s, g.y - cy * s, r * s);
       rg.addColorStop(0, c); rg.addColorStop(1, "transparent");
@@ -634,7 +677,7 @@ function play() {
       }
       case "arch": {
         ctx.lineCap = "round";
-        for (const [w, c] of [[0.5, "rgba(127,245,224,.35)"], [0.18, "#c9f7ff"]]) {
+        for (const [w, c] of /** @type {[number, string][]} */ ([[0.5, "rgba(127,245,224,.35)"], [0.18, "#c9f7ff"]])) {
           ctx.strokeStyle = c;
           ctx.lineWidth = Math.max(1, w * s);
           ctx.beginPath();
@@ -651,6 +694,7 @@ function play() {
     ctx.globalAlpha = 1;
   }
 
+  /** @param {LiveRow} row @param {number} now */
   function drawRow(row, now) {
     for (const gate of row.gates) {
       const l = at((gate.x - GATE_HALF) * RW, row.z), r = at((gate.x + GATE_HALF) * RW, row.z);
@@ -659,7 +703,7 @@ function play() {
       ctx.globalAlpha = a;
       const bumpT = gate.bumped ? clamp01((now - gate.bumped) / 900) : 1;
       const tilt = (1 - bumpT) * Math.sin(bumpT * 20) * 0.4;
-      const color = gate.color;
+      const color = /** @type {string} */ (gate.color);
       const poleH = 1.6 * s;
       ctx.strokeStyle = "#e8e8e8";
       ctx.lineWidth = Math.max(1.5, 0.08 * s);
@@ -703,6 +747,7 @@ function play() {
     }
   }
 
+  /** @param {number} now */
   function drawBike(now) {
     const bz = camZ + AHEAD;
     const g = at(x * RW, bz);
@@ -714,6 +759,7 @@ function play() {
     ctx.beginPath(); ctx.ellipse(0, 0, 0.32 * s, 0.08 * s, 0, 0, Math.PI * 2); ctx.fill();
     const wob = wobble * Math.sin(now / 45) * (reduced ? 0.12 : 0.3);
     ctx.rotate(lean * 0.3 + wob);
+    /** @param {string} c @param {number} x0 @param {number} y0 @param {number} w @param {number} hh */
     const R = (c, x0, y0, w, hh, r = 0.04) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(x0 * s, -(y0 + hh) * s, w * s, hh * s, r * s); ctx.fill(); };
     R("#1b1d24", -0.06, 0, 0.12, 0.62, 0.06);
     R("#3b3f4a", -0.03, 0.05, 0.06, 0.5, 0.03);
@@ -738,6 +784,7 @@ function play() {
     ctx.restore();
   }
 
+  /** @param {number} now */
   function drawSparks(now) {
     sparks = sparks.filter((p) => now - p.t0 < 900);
     for (const p of sparks) {
@@ -755,6 +802,7 @@ function play() {
     ctx.globalAlpha = 1;
   }
 
+  /** @param {number} now */
   function drawPopup(now) {
     if (!popup) return;
     const t = (now - popup.t0) / 1300;
@@ -772,7 +820,9 @@ function play() {
     ctx.restore();
   }
 
+  /** @type {DrawItem[]} */
   const props = [];
+  /** @param {number} now */
   function frame(now) {
     if (!canvas.isConnected) {
       hum(false);

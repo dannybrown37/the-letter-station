@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
       # Fails if line coverage drops below the floor in package.json.
       - run: npm run coverage
 

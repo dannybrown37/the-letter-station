@@ -1,3 +1,6 @@
+/** @import { Kit } from "../types/kit.js" */
+/** @typedef {{ x: number, y: number, d: number }} Projected Screen position plus distance from the camera. */
+/** @import { Flight, Grade, Point } from "../types/game.js" */
 import {
   meter, makeCourse, pancakeSnack, planFlight, flightPoint, arcPoints, panPos, mouthPos,
   GRADES, PANS, MAX_POINTS, PAN_R, REST_Y,
@@ -27,7 +30,10 @@ const PITCH = 0.42;
 const TAU = Math.PI * 2;
 const COUNTER_W = 4.6;
 const ARC_DOTS = 24;
+/** @type {Record<Grade, number[]>} */
+const LANDING_NOTES = { perfect: [660, 880, 1320], great: [660, 880], good: [660], long: [], short: [] };
 
+/** @type {Kit} */
 let ui;
 
 function addStyle() {
@@ -35,13 +41,16 @@ function addStyle() {
   document.head.append(Object.assign(document.createElement("style"), { id: "pancake-css", textContent: CSS }));
 }
 
+/** @param {Kit} kit */
 export function pancake(kit) {
   ui = kit;
   addStyle();
   play();
 }
 
+/** @param {number} a @param {number} b @param {number} t */
 const lerp = (a, b, t) => a + (b - a) * t;
+/** @param {number} t */
 const ease = (t) => t * t * (3 - 2 * t);
 
 function play() {
@@ -76,7 +85,7 @@ function play() {
   say(`Pancake ${snack.letter}! Hold, then let go in the gold!`);
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const ctx = canvas.getContext("2d");
+  const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
   const bg = document.createElement("canvas");
   let W = 0, H = 0, F = 0, horizon = 0, scene = 0, eyeY = 0;
   // Capped at 2x: 3x phones would triple the fill cost for no visible gain.
@@ -94,27 +103,34 @@ function play() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     F = W * 1.05;
     horizon = eyeY - F * Math.tan(PITCH);
-    paintBackdrop(bg.getContext("2d"), dpr);
+    paintBackdrop(/** @type {CanvasRenderingContext2D} */ (bg.getContext("2d")), dpr);
   };
 
   // ---- state ----
+  /** @type {"ready" | "hold" | "fly" | "land" | "miss" | "eaten"} */
   let state = "ready"; // ready | hold | fly | land | miss | eaten
   let holdStart = 0;
   let power = 0;
+  /** @type {(Flight & { t0: number }) | null} */
   let fly = null;
+  /** @type {{ from: Point, t0: number } | null} */
   let settle = null;
+  /** @type {{ text: string, color: string, t0: number, at: Point } | null} */
   let popup = null;
   let touchdown = -1e9;
   let chomp = 0;
   let cam = camFor(0);
   let camFrom = cam, camTo = cam, camT = 1;
+  /** @type {{ o: OscillatorNode, g: GainNode } | null} */
   let osc = null;
 
+  /** @type {(i: number) => Point} */
   function camFor(i) {
     const p = panPos(i);
     return { x: p.x * 0.45, y: 3.6, z: p.z - 4.8 };
   }
 
+  /** @type {(x: number, y: number, z: number) => Projected | null} */
   function project(x, y, z) {
     const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
     const c = Math.cos(PITCH), s = Math.sin(PITCH);
@@ -127,6 +143,7 @@ function play() {
   size();
   addEventListener("resize", size);
 
+  /** @param {number} cx @param {number} cy @param {number} cz @param {number} r */
   const circlePath = (cx, cy, cz, r, n = 32) => {
     ctx.beginPath();
     for (let k = 0; k <= n; k++) {
@@ -140,6 +157,7 @@ function play() {
   };
 
   // Soft radial blob lying flat at height y: shadows and glows without shadowBlur (slow on phones).
+  /** @param {number} x @param {number} y @param {number} z @param {number} r @param {string} rgb @param {number} alpha */
   function blob(x, y, z, r, rgb, alpha) {
     const c = project(x, y, z), f = project(x, y, z + r);
     if (!c || !f || alpha <= 0) return;
@@ -155,6 +173,7 @@ function play() {
     ctx.restore();
   }
 
+  /** @param {number} x @param {number} y @param {number} z @param {number} r @param {string[]} stops */
   const sideSheen = (x, y, z, r, stops) => {
     const c = project(x, y, z);
     if (!c) return stops[1];
@@ -165,6 +184,7 @@ function play() {
   };
 
   // ---- audio ----
+  /** @param {boolean} on */
   function hum(on) {
     try {
       if (on && !osc) {
@@ -203,16 +223,18 @@ function play() {
   canvas.addEventListener("pointerup", release);
   canvas.addEventListener("pointercancel", release);
 
+  /** @param {number} p */
   function launch(p) {
     fly = { ...planFlight(course, hop, p), t0: performance.now() };
     state = "fly";
     tone([330, 520], "triangle", 0.06);
   }
 
+  /** @param {number} now */
   function landed(now) {
-    const r = fly.result;
+    const r = /** @type {Flight} */ (fly).result;
     const c = course[hop];
-    popup = { text: GRADES[r.grade].label, color: GRADES[r.grade].color, t0: now, at: fly.end };
+    popup = { text: GRADES[r.grade].label, color: GRADES[r.grade].color, t0: now, at: /** @type {Flight} */ (fly).end };
     touchdown = now;
     if (!r.landed) {
       state = "miss";
@@ -230,11 +252,11 @@ function play() {
       return;
     }
     state = "land";
-    tone({ perfect: [660, 880, 1320], great: [660, 880], good: [660] }[r.grade], "sine", 0.08);
+    tone(LANDING_NOTES[r.grade], "sine", 0.08);
     say(GRADES[r.grade].line);
     setTimeout(() => {
       hop += 1;
-      settle = { from: fly.end, t0: performance.now() };
+      settle = { from: /** @type {Flight} */ (fly).end, t0: performance.now() };
       fly = null;
       drawHud();
       camFrom = cam; camTo = camFor(hop); camT = 0;
@@ -257,6 +279,7 @@ function play() {
 
   // ---- drawing ----
   // Screen-space kitchen behind the counter; repainted only on resize.
+  /** @param {CanvasRenderingContext2D} b @param {number} dpr */
   function paintBackdrop(b, dpr) {
     b.setTransform(dpr, 0, 0, dpr, 0, 0);
     const wall = b.createLinearGradient(0, 0, 0, horizon);
@@ -299,9 +322,10 @@ function play() {
   function drawRoom() {
     ctx.drawImage(bg, 0, 0, W, H);
     const near = cam.z + 0.6, far = cam.z + 70;
-    const at = (x, y, z) => project(x, y, z);
+    const at = /** @type {(x: number, y: number, z: number) => Projected} */ (project);
     const top = [at(-COUNTER_W, 0, near), at(COUNTER_W, 0, near), at(COUNTER_W, 0, far), at(-COUNTER_W, 0, far)];
     if (!top.every(Boolean)) return;
+    /** @param {Projected[]} pts */
     const poly = (pts) => { ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); };
     ctx.fillStyle = "#24170f";
     for (const s of [-1, 1]) {
@@ -335,6 +359,7 @@ function play() {
     ctx.stroke();
   }
 
+  /** @param {number} i @param {number} now */
   function drawPan(i, now) {
     const p = panPos(i);
     const isTarget = state !== "eaten" && state !== "hold" && i === hop + 1 && !course[hop]?.mouth;
@@ -367,13 +392,14 @@ function play() {
     if (circlePath(p.x, 0.3, p.z, PAN_R * 0.84)) {
       const c = project(p.x - 0.3, 0.3, p.z + 0.3);
       const r = c ? (F * PAN_R) / c.d : 1;
-      const g = c ? ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, r) : "#1e2026";
-      if (c) { g.addColorStop(0, "#3d424d"); g.addColorStop(1, "#15171b"); }
-      ctx.fillStyle = g;
+      const g = c && ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, r);
+      if (g) { g.addColorStop(0, "#3d424d"); g.addColorStop(1, "#15171b"); }
+      ctx.fillStyle = g ?? "#1e2026";
       ctx.fill();
     }
   }
 
+  /** @param {number} now */
   function drawMouth(now) {
     const m = mouthPos();
     const c = project(m.x, m.y + 0.35, m.z);
@@ -408,6 +434,7 @@ function play() {
     ctx.restore();
   }
 
+  /** @param {{ x: number, z: number }} pos */
   const groundUnder = (pos) => {
     for (let i = 0; i < PANS; i++) {
       const p = panPos(i);
@@ -417,17 +444,20 @@ function play() {
   };
 
   // s > 0 squashes (wider, thinner), s < 0 stretches.
+  /** @param {Point} pos @param {number} theta @param {number} s */
   function drawPancake(pos, theta, s) {
     const ground = groundUnder(pos);
     const up = Math.max(0, pos.y - ground);
     blob(pos.x, ground + 0.005, pos.z, 0.85 * (1 + 0.45 * up), "8,4,12", 0.5 / (1 + 0.9 * up));
     const R = 0.78 * (1 + 0.16 * s);
     const n = { x: 0, y: Math.cos(theta), z: Math.sin(theta) };
+    /** @param {number} lx @param {number} lz @param {number} lift */
     const pt = (lx, lz, lift) => project(
       pos.x + lx * R,
       pos.y - lz * Math.sin(theta) * R + n.y * lift,
       pos.z + lz * Math.cos(theta) * R + n.z * lift,
     );
+    /** @param {number} lift @param {string | CanvasGradient} fill */
     const face = (lift, fill) => {
       ctx.beginPath();
       for (let k = 0; k <= 28; k++) {
@@ -439,6 +469,7 @@ function play() {
       ctx.fillStyle = fill;
       ctx.fill();
     };
+    /** @param {number} lift @param {string} inner @param {string} outer */
     const golden = (lift, inner, outer) => {
       const c = pt(0, 0, lift), u = pt(1, 0, lift);
       if (!c || !u) return outer;
@@ -478,6 +509,7 @@ function play() {
     }
   }
 
+  /** @param {number} now */
   function drawArc(now) {
     if (state !== "hold") return;
     const plan = planFlight(course, hop, power);
@@ -507,11 +539,13 @@ function play() {
     ctx.globalAlpha = 1;
   }
 
+  /** @param {number} now */
   const squashAt = (now) => {
     const dt = now - touchdown;
     return dt > 700 ? 0 : (reduced ? 0.5 : 1) * Math.exp(-dt / 150) * Math.cos(dt / 50);
   };
 
+  /** @type {(now: number) => { pos: Point, theta: number, s: number }} */
   function pancakePose(now) {
     if (!fly) {
       const p = panPos(hop);
@@ -534,6 +568,7 @@ function play() {
     const c = course[hop];
     if (!c || state === "eaten") return;
     const x = 16, w = 22, top = H - scene * 0.88, bot = H - scene * 0.18, len = bot - top;
+    /** @param {number} v */
     const yOf = (v) => bot - v * len;
     ctx.fillStyle = "rgba(10,6,18,.55)";
     ctx.beginPath(); ctx.roundRect(x - 4, top - 4, w + 8, len + 8, 14); ctx.fill();
@@ -541,7 +576,7 @@ function play() {
     ctx.beginPath(); ctx.roundRect(x, top, w, len, 10); ctx.clip();
     ctx.fillStyle = "rgba(255,255,255,.07)";
     ctx.fillRect(x, top, w, len);
-    for (const [width, color] of [[0.18, "#3fa9f5"], [0.1, "#36c275"], [0.05, "#ffd23f"]]) {
+    for (const [width, color] of /** @type {[width: number, color: string][]} */ ([[0.18, "#3fa9f5"], [0.1, "#36c275"], [0.05, "#ffd23f"]])) {
       const half = width * c.scale;
       ctx.fillStyle = color;
       const y1 = yOf(Math.min(1, c.target + half)), y2 = yOf(Math.max(0, c.target - half));
@@ -560,6 +595,7 @@ function play() {
     ctx.beginPath(); ctx.moveTo(x + w + 8, y); ctx.lineTo(x + w + 18, y - 8); ctx.lineTo(x + w + 18, y + 8); ctx.fill();
   }
 
+  /** @param {number} now */
   function drawPopup(now) {
     if (!popup) return;
     const t = (now - popup.t0) / 1200;
@@ -581,6 +617,7 @@ function play() {
 
   // Everything animates off elapsed time, so 60 Hz and 120 Hz phones play at the same speed.
   let last = performance.now();
+  /** @param {number} now */
   function frame(now) {
     if (!canvas.isConnected) { hum(false); removeEventListener("resize", size); return; }
     const dt = Math.min(50, now - last);
@@ -596,6 +633,7 @@ function play() {
     }
     drawRoom();
     const pose = state === "eaten" ? null : pancakePose(now);
+    /** @type {{ z: number, draw: () => void }[]} */
     const items = [];
     for (let i = 0; i < PANS; i++) items.push({ z: panPos(i).z + PAN_R, draw: () => drawPan(i, now) });
     items.push({ z: mouthPos().z, draw: () => drawMouth(now) });

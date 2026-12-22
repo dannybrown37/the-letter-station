@@ -1,45 +1,56 @@
+/** @import { Rng, SpotLines, SpotRound, SpotType, Store } from "../types/game.js" */
 import { STATES, STORES } from "./data.js";
 import { ALPHABET, pick } from "./logic.js";
 
 const CODES = Object.keys(STATES);
 
+/** @type {SpotType[]} */
 export const SPOT_TYPES = ["state", "letter", "store"];
 // Tapping 48 Hobby Lobby states would be a chore, so only small footprints.
 export const SPOT_STORES = STORES.filter((s) => s.states.length >= 1 && s.states.length <= 10);
+/** @param {string} letter */
 const statesWith = (letter) => CODES.filter((c) => STATES[c][0] === letter);
 export const SPOT_LETTERS = ALPHABET.filter((l) => statesWith(l).length);
 
+/** @type {(rng?: Rng, type?: SpotType, choice?: string | Store) => SpotRound} */
 export function makeSpotRound(rng = Math.random, type = pick(SPOT_TYPES, rng), choice = undefined) {
   if (type === "letter") {
-    const letter = choice ?? pick(SPOT_LETTERS, rng);
+    const letter = /** @type {string | undefined} */ (choice) ?? pick(SPOT_LETTERS, rng);
     return { type, letter, targets: statesWith(letter) };
   }
   if (type === "store") {
-    const store = choice ?? pick(SPOT_STORES, rng);
+    const store = /** @type {Store | undefined} */ (choice) ?? pick(SPOT_STORES, rng);
     return { type, store, targets: [...store.states] };
   }
-  const state = choice ?? pick(CODES, rng);
+  const state = /** @type {string | undefined} */ (choice) ?? pick(CODES, rng);
   return { type, state, targets: [state] };
 }
 
+/** @param {string} c */
 const nameOf = (c) => STATES[c];
+/** @param {string[]} xs */
 const andList = (xs) => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")}, and ${xs.at(-1)}`);
 
+/** @type {SpotLines} */
 const PROMPTS = {
   state: (r) => `Find ${nameOf(r.state)}!`,
   letter: (r) => `Find every state that starts with ${r.letter}!`,
   store: (r) => `Light up every ${r.store.name} state!`,
 };
-export const spotPrompt = (r) => PROMPTS[r.type](r);
+/** @param {SpotRound} r */
+export const spotPrompt = (r) => /** @type {(r: SpotRound) => string} */ (PROMPTS[r.type])(r);
 
 // A miss still names the state he tapped, so every tap teaches something.
+/** @type {SpotLines<[tapped: string]>} */
 const MISS_LINES = {
   state: (r, c) => `That's ${nameOf(c)}. Find ${nameOf(r.state)}!`,
   letter: (r, c) => `That's ${nameOf(c)}. It starts with ${nameOf(c)[0]}. Find ${r.letter}!`,
   store: (r, c) => `That's ${nameOf(c)}. It doesn't have ${r.store.name}. Keep looking!`,
 };
-export const spotMissLine = (r, code) => MISS_LINES[r.type](r, code);
+/** @param {SpotRound} r @param {string} code */
+export const spotMissLine = (r, code) => /** @type {(r: SpotRound, c: string) => string} */ (MISS_LINES[r.type])(r, code);
 
+/** @type {SpotLines} */
 const DONE_LINES = {
   state: (r) => `You found ${nameOf(r.state)}!`,
   letter: (r) => (r.targets.length === 1
@@ -49,8 +60,10 @@ const DONE_LINES = {
     ? `${r.store.name} is only in ${nameOf(r.targets[0])}!`
     : `You lit up all ${r.targets.length} ${r.store.name} states!`),
 };
-export const spotDoneLine = (r) => DONE_LINES[r.type](r);
+/** @param {SpotRound} r */
+export const spotDoneLine = (r) => /** @type {(r: SpotRound) => string} */ (DONE_LINES[r.type])(r);
 
+/** @param {SpotRound} round @param {Set<string>} found @param {string} code */
 export function spotTap(round, found, code) {
   if (!round.targets.includes(code)) return "miss";
   return found.has(code) ? "again" : "hit";

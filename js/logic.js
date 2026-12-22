@@ -1,9 +1,16 @@
+/** @import { BigQuizType, Board, Character, Grammar, GrammarContext, GrammarQuestion, Hotel, HyattQuestion, KeyRun, KeySpec, Mission, MissionType, PaintedKey, Passport, Rng, Saved, Store, StoreQuestion, TripStop, Video } from "../types/game.js" */
 import { BIG_NUMBERS, STATES, STATE_NEIGHBORS, STORES, WORDS } from "./data.js";
+
+// replaceChildren(null) puts the word "null" on the page, so optional pieces get dropped first.
+/** @type {<T>(kids: readonly (T | readonly T[])[]) => NonNullable<T>[]} */
+export const present = (kids) => /** @type {any[]} */ (kids).flat().filter((kid) => kid != null);
 
 export const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
+/** @type {<T>(arr: readonly T[], rng?: Rng) => T} */
 export const pick = (arr, rng = Math.random) => arr[Math.floor(rng() * arr.length)];
 
+/** @template T @param {readonly T[]} arr @param {Rng} rng */
 export function shuffle(arr, rng = Math.random) {
   const out = [...arr];
   for (let i = out.length - 1; i > 0; i--) {
@@ -13,14 +20,18 @@ export function shuffle(arr, rng = Math.random) {
   return out;
 }
 
+/** @param {string} word */
 export const firstLetter = (word) => (word.match(/[a-z]/i)?.[0] ?? "").toUpperCase();
 
+/** @param {string} letter @param {string} category */
 export const wordsForLetter = (letter, category) =>
   WORDS[category].filter((w) => firstLetter(w) === letter);
 
+/** @param {string} category */
 export const playableLetters = (category) =>
   ALPHABET.filter((l) => wordsForLetter(l, category).length > 0);
 
+/** @param {Rng} rng @param {{ letter?: string, category?: string }} options */
 export function makeLetterQuestion(rng = Math.random, { letter, category } = {}) {
   category ??= pick(Object.keys(WORDS), rng);
   letter ??= pick(playableLetters(category), rng);
@@ -29,9 +40,11 @@ export function makeLetterQuestion(rng = Math.random, { letter, category } = {})
   return { letter, category, answer, choices: shuffle([answer, ...others], rng) };
 }
 
+/** @param {string} s */
 const squash = (s) => s.normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Typed answers are forgiving: case, spaces, and punctuation don't matter ("chickfila" = "Chick-fil-A").
+/** @param {string} input @param {string} letter @param {string} category */
 export function checkLetterAnswer(input, letter, category) {
   const typed = squash(input);
   if (!typed) return { status: "empty", word: null };
@@ -41,11 +54,13 @@ export function checkLetterAnswer(input, letter, category) {
 }
 
 const ALL_STATES = Object.keys(STATES);
+/** @param {Store} store */
 const notIn = (store) => ALL_STATES.filter((c) => !store.states.includes(c));
 
 // Stores in most states flip to "which state does NOT have it?"; stores in every state can't be asked.
 export const HUNTABLE_STORES = STORES.filter((s) => notIn(s).length > 0);
 
+/** @type {(rng?: Rng, store?: Store) => StoreQuestion} */
 export function makeStoreQuestion(rng = Math.random, store = pick(HUNTABLE_STORES, rng)) {
   const without = notIn(store);
   const has = store.states.length <= ALL_STATES.length / 2;
@@ -55,9 +70,11 @@ export function makeStoreQuestion(rng = Math.random, store = pick(HUNTABLE_STORE
   return { store, has, answer, choices };
 }
 
-export const HYATTS = STORES.filter((s) => s.kind === "hotel");
+export const HYATTS = /** @type {Hotel[]} */ (STORES.filter((s) => s.kind === "hotel"));
+/** @type {HyattQuestion["type"][]} */
 export const HYATT_QUIZ_TYPES = ["state", "brand", "bigger"];
 
+/** @type {(rng?: Rng, type?: HyattQuestion["type"]) => HyattQuestion} */
 export function makeHyattQuestion(rng = Math.random, type = pick(HYATT_QUIZ_TYPES, rng)) {
   if (type === "state") return { type, ...makeStoreQuestion(rng, pick(HYATTS, rng)) };
   if (type === "brand") {
@@ -80,6 +97,7 @@ export function makeYesNoQuestion(rng = Math.random) {
   return { store, state, answer: store.states.includes(state) };
 }
 
+/** @param {Character[]} list */
 export function makeCharacterQuestion(list, rng = Math.random) {
   const answer = pick(list, rng);
   const others = shuffle(list.filter((c) => c !== answer), rng).slice(0, 3);
@@ -88,6 +106,7 @@ export function makeCharacterQuestion(list, rng = Math.random) {
 
 // Clues are only unique within one show, so a same-animal friend from another show
 // (LBB Pig vs Sing's Rosita) would make "I say oink oink!" ambiguous.
+/** @param {Character[][]} lists */
 export function makeMixedCharacterQuestion(lists, rng = Math.random) {
   const home = pick(lists, rng);
   const answer = pick(home, rng);
@@ -97,11 +116,13 @@ export function makeMixedCharacterQuestion(lists, rng = Math.random) {
   return { answer, clue: pick(answer.clues, rng), choices: shuffle([answer, otherShow, ...rest], rng) };
 }
 
+/** @param {string} code */
 export const storesInState =(code) => STORES.filter((s) => s.states.includes(code));
 
 const YT_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtube-nocookie.com"]);
 const YT_ID = /^[\w-]{11}$/;
 
+/** @param {string} input */
 export function parseYouTubeId(input) {
   const text = input.trim();
   if (YT_ID.test(text)) return text;
@@ -115,15 +136,19 @@ export function parseYouTubeId(input) {
 }
 
 // YouTube serves a 120x90 grey placeholder for removed videos; real mqdefault thumbs are 320x180.
+/** @param {number} width @param {number} height */
 export const isDeadThumb = (width, height) => width === 120 && height === 90;
 
+/** @param {Video[]} saved @param {Video[]} pack */
 export const mergeVideos = (saved, pack) => {
   const have = new Set(saved.map((v) => v.id));
   return [...saved, ...pack.filter((v) => !have.has(v.id))];
 };
 
+/** @param {number} zeros */
 export const bigNumberText = (zeros) => ("1" + "0".repeat(zeros)).replace(/\B(?=(\d{3})+$)/g, ",");
 
+/** @type {BigQuizType[]} */
 export const BIG_QUIZ_TYPES = ["name", "number", "zeros", "bigger"];
 const SHORT_BIG = BIG_NUMBERS.filter((n) => n.zeros <= 15);
 
@@ -136,12 +161,14 @@ export function makeBigNumberQuestion(rng = Math.random, type = pick(BIG_QUIZ_TY
 
 // Full-size ANSI board in key units (1u = one letter key). Each run lays keys left to right from x.
 // Entry: "id" (label = id), or [id, label, w = 1, h = 1].
+/** @type {(y: number, x: number, keys: KeyRun) => KeySpec[]} */
 const run = (y, x, keys) => keys.map((k) => {
   const [id, label = id, w = 1, h = 1] = typeof k === "string" ? [k] : k;
   const key = { id, label, x, y, w, h };
   x += w;
   return key;
 });
+/** @param {string} s */
 const chars = (s) => [...s];
 export const KEYBOARD = [
   ...run(0, 0, ["Esc"]),
@@ -167,6 +194,7 @@ export const KEYBOARD = [
 export const KEYBOARD_WIDTH = 22.5;
 const KEY_IDS = new Set(KEYBOARD.map((k) => k.id));
 
+/** @type {Record<string, string>} */
 const KEY_NAMES = {
   Esc: "escape", PrtSc: "print screen", ScrLk: "scroll lock", Pause: "pause", Backtick: "backtick", Minus: "minus", Equals: "equals",
   Backspace: "backspace", Ins: "insert", Home: "home", PgUp: "page up", PgDn: "page down", Del: "delete", End: "end",
@@ -176,6 +204,7 @@ const KEY_NAMES = {
   Comma: "comma", Period: "period", Slash: "slash", CtrlL: "control", CtrlR: "control", Win: "windows key", AltL: "alt", AltR: "alt",
   Space: "space bar", Fn: "function", Menu: "menu", Up: "up arrow", Down: "down arrow", Left: "left arrow", Right: "right arrow",
 };
+/** @param {string} id */
 export const keyName = (id) =>
   KEY_NAMES[id] ?? (/^F\d+$/.test(id) ? `F ${id.slice(1)}` : /^Num\d$/.test(id) ? `number pad ${id.slice(3)}` : id);
 
@@ -204,14 +233,17 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const SNAPSHOT = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/;
 
 // Old saves stored a bare "#hex" per key; they become plain-finish keys.
+/** @type {(v: Saved) => PaintedKey | null} */
 function loadKey(v) {
   if (typeof v === "string") return HEX.test(v) ? { c: v, f: "solid" } : null;
   if (!v || typeof v !== "object" || typeof v.c !== "string" || !HEX.test(v.c)) return null;
+  /** @type {PaintedKey} */
   const key = { c: v.c, f: FINISH_IDS.has(v.f) ? v.f : "solid" };
   if (typeof v.img === "string" && SNAPSHOT.test(v.img)) key.img = v.img;
   return key;
 }
 
+/** @type {(raw: Saved) => Board} */
 export function loadKeyboard(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   return Object.fromEntries(Object.entries(raw)
@@ -220,15 +252,19 @@ export function loadKeyboard(raw) {
     .filter(([, v]) => v));
 }
 
+/** @param {string} letter */
 export function keyWord(letter, rng = Math.random) {
   const words = Object.keys(WORDS).flatMap((c) => wordsForLetter(letter, c));
   return words.length ? pick(words, rng) : null;
 }
 
+/** @type {MissionType[]} */
 export const KEY_MISSION_TYPES = ["vowels", "spell", "letter", "finish"];
+/** @param {string} name */
 const lettersOf = (name) => [...new Set(name.toUpperCase().replace(/[^A-Z]/g, ""))];
 const SPELLABLE = STORES.filter((s) => { const n = s.name.replace(/[^a-z]/gi, "").length; return n >= 3 && n <= 7; });
 
+/** @type {(rng?: Rng, type?: MissionType) => Mission} */
 export function makeKeyMission(rng = Math.random, type = pick(KEY_MISSION_TYPES, rng)) {
   if (type === "spell" || type === "finish") {
     const s = pick(SPELLABLE, rng);
@@ -250,27 +286,35 @@ export function makeKeyMission(rng = Math.random, type = pick(KEY_MISSION_TYPES,
   return { type, letters: [letter], color: paint.color, colorName: paint.name, finish: null, word, text: `Paint ${letter} for ${word} ${paint.name}!` };
 }
 
+/** @param {PaintedKey | undefined} key @param {Mission} mission */
 export const keyMeetsMission = (key, mission) =>
-  Boolean(key) && (!mission.color || key.c === mission.color) && (!mission.finish || key.f === mission.finish);
+  Boolean(key) && (!mission.color || /** @type {PaintedKey} */ (key).c === mission.color) && (!mission.finish || /** @type {PaintedKey} */ (key).f === mission.finish);
 
+/** @param {Board} board @param {Mission} mission */
 export const missionDone = (board, mission) => mission.letters.every((l) => keyMeetsMission(board[l], mission));
 
+/** @param {Board} board */
 export const boardComplete = (board) => KEYBOARD.every((k) => board[k.id]);
 
+/** @type {(raw: Saved) => Board[]} */
 export const loadGallery = (raw) =>
   (Array.isArray(raw) ? raw : []).map(loadKeyboard).filter(boardComplete);
 
+/** @param {string} code */
 export const neighbors = (code) => STATE_NEIGHBORS[code] ?? [];
 
+/** @param {string | null} from @param {string} to */
 export function travelMode(from, to) {
   if (!from) return "start";
   if (from === to) return "here";
   return neighbors(from).includes(to) ? "drive" : "fly";
 }
 
+/** @type {TripStop["type"][]} */
 export const TRIP_STOP_TYPES = ["store", "letter", "grammar"];
 const ALL_WORDS = [...new Set(Object.values(WORDS).flat())];
 
+/** @type {(rng: Rng | undefined, state: string, type?: TripStop["type"]) => TripStop} */
 export function makeTripStop(rng = Math.random, state, type = pick(TRIP_STOP_TYPES, rng)) {
   if (type === "grammar") return { type, ...makeGrammarQuestion(rng, state) };
   if (type === "store") {
@@ -285,22 +329,27 @@ export function makeTripStop(rng = Math.random, state, type = pick(TRIP_STOP_TYP
 }
 
 // "Dream Hotels is in Utah" reads wrong, so sentences only use shops and restaurants.
+/** @param {string} state */
 const sentenceStores = (state) => STORES.filter((s) => s.kind !== "hotel" && s.states.includes(state));
 
+/** @type {{ base: string, past: string, oops: string, rest: (c: GrammarContext) => string, needsRestaurant?: boolean }[]} */
 const PAST_VERBS = [
   { base: "go", past: "went", oops: "goed", rest: (c) => `to ${c.store.name}` },
   { base: "drive", past: "drove", oops: "drived", rest: (c) => `to ${c.stateName}` },
   { base: "buy", past: "bought", oops: "buyed", rest: (c) => `snacks at ${c.store.name}` },
   { base: "see", past: "saw", oops: "seed", rest: (c) => `a big ${c.store.name} in ${c.stateName}` },
-  { base: "eat", past: "ate", oops: "eated", rest: (c) => `lunch at ${c.restaurant.name}`, needsRestaurant: true },
+  { base: "eat", past: "ate", oops: "eated", rest: (c) => `lunch at ${/** @type {Store} */ (c.restaurant).name}`, needsRestaurant: true },
 ];
 
 const FOODS = ["apple", "orange", "egg", "ice cream cone", "banana", "cookie", "pretzel", "muffin"];
+/** @param {string} word */
 const articleFor = (word) => (/^[aeiou]/i.test(word) ? "an" : "a");
 
+/** @type {Record<string, (c: GrammarContext, rng: Rng) => Grammar>} */
 const GRAMMAR = {
   past: (c, rng) => {
     const v = pick(PAST_VERBS.filter((x) => !x.needsRestaurant || c.restaurant), rng);
+    /** @param {string} verb */
     const line = (verb) => `Yesterday we ${verb} ${v.rest(c)}.`;
     return { right: line(v.past), wrong: [line(v.oops), line(v.base)], tip: `Yesterday already happened, so ${v.base} becomes ${v.past}!` };
   },
@@ -347,6 +396,7 @@ const GRAMMAR = {
 };
 export const GRAMMAR_RULES = Object.keys(GRAMMAR);
 
+/** @type {(rng: Rng | undefined, state: string, rule?: string) => GrammarQuestion} */
 export function makeGrammarQuestion(rng = Math.random, state, rule = pick(GRAMMAR_RULES, rng)) {
   const stores = sentenceStores(state);
   const restaurants = stores.filter((s) => s.kind === "restaurant");
@@ -359,8 +409,10 @@ export function makeGrammarQuestion(rng = Math.random, state, rule = pick(GRAMMA
   return { rule, state, answer: right, choices: shuffle([right, ...wrong], rng), tip };
 }
 
+/** @param {unknown} c @returns {c is string} */
 const isStateCode = (c) => typeof c === "string" && Object.hasOwn(STATES, c);
 
+/** @type {(raw: Saved) => Passport} */
 export function loadPassport(raw) {
   const p = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const stamps = Array.isArray(p.stamps) ? [...new Set(p.stamps.filter(isStateCode))] : [];
@@ -368,37 +420,46 @@ export function loadPassport(raw) {
   return { stamps, at: isStateCode(p.at) ? p.at : null, trips };
 }
 
+/** @param {string} a @param {string} b */
 const byStateName = (a, b) => STATES[a].localeCompare(STATES[b]);
 export const PASSPORT_ORDER = Object.keys(STATES).sort(byStateName);
 
+/** @param {string[]} xs */
 const andList = (xs) => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")}, and ${xs.at(-1)}`);
 
+/** @param {string} code */
 export function neighborLine(code) {
   const ns = [...neighbors(code)].sort(byStateName).map((c) => STATES[c]);
   return ns.length ? `${STATES[code]} touches ${andList(ns)}.` : `${STATES[code]} doesn't touch any other state. You have to fly!`;
 }
 
+/** @type {(p: Passport) => Passport} */
 export const finishTrip = (p) =>
   (p.stamps.length === PASSPORT_ORDER.length ? { stamps: [], at: p.at, trips: p.trips + 1 } : p);
 
 // Fed by a count that never goes down, so a wrong tap can't take a star back.
 export const TRAIL_SIZE = 5;
+/** @param {number} count */
 export function starTrail(count) {
   const party = count > 0 && count % TRAIL_SIZE === 0;
   return { filled: party ? TRAIL_SIZE : count % TRAIL_SIZE, party };
 }
 
+/** @param {number} stars */
 export const starMilestone = (stars) => stars > 0 && stars % 10 === 0;
 
 // One utterance: a second speak() would cancel the first.
+/** @param {{ cheer: string, extra?: string, stars: number, party?: boolean }} reward */
 export const rewardLine = ({ cheer, extra = "", stars, party = false }) =>
   [cheer, extra.trim(), party ? "Your star trail is full!" : "", starMilestone(stars) ? `Wow! ${stars} stars!` : ""]
     .filter(Boolean).join(" ");
 
 const HEX6 = /^#[0-9a-f]{6}$/i;
+/** @param {string | null | undefined} hex @param {number} t */
 export function shade(hex, t) {
   if (!HEX6.test(hex ?? "")) return null;
-  const channel = (i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0");
+  /** @param {number} i */
+  const channel = (i) => Math.round(parseInt(/** @type {string} */ (hex).slice(i, i + 2), 16) * t).toString(16).padStart(2, "0");
   return `#${channel(1)}${channel(3)}${channel(5)}`;
 }
 

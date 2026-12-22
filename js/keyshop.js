@@ -1,17 +1,26 @@
+/** @import { KeyShopKit, Props } from "../types/kit.js" */
+/** @import { Board, KeySpec, Mission, PaintedKey } from "../types/game.js" */
 import { KEYBOARD, PAINTS, FINISHES, shuffle, loadKeyboard, loadGallery, boardComplete, keyName, keyWord, makeKeyMission, missionDone, keyMeetsMission } from "./logic.js";
 
+/** @type {KeyShopKit} */
 let ui;
-let keyboard = null;
-let mission = null;
+/** @type {Board} */
+let keyboard = /** @type {any} */ (null);
+/** @type {Mission} */
+let mission = /** @type {any} */ (null);
 let lights = false;
-let gallery = null;
+/** @type {Board[]} */
+let gallery = /** @type {any} */ (null);
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** @param {Element} el @param {Keyframe[]} frames @param {number} ms */
 const anim = (el, frames, ms, easing = "ease-out") =>
   el.animate(frames, { duration: reduced() ? 1 : ms, easing, fill: "forwards" }).finished;
+/** @param {number} ms */
 const wait = (ms) => new Promise((r) => setTimeout(r, reduced() ? 1 : ms));
 
 // ---------- sounds: all synthesized, soft, no samples ----------
+/** @type {AudioBuffer | undefined} */
 let noiseBuf;
 const ac = () => ui.audio();
 function noise() {
@@ -25,6 +34,7 @@ function noise() {
   s.buffer = noiseBuf;
   return s;
 }
+/** @param {AudioNode} node @param {number} t @param {number} peak @param {number} dur */
 function envelope(node, t, peak, dur) {
   const g = ac().createGain();
   g.gain.setValueAtTime(0.0001, t);
@@ -32,6 +42,7 @@ function envelope(node, t, peak, dur) {
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   node.connect(g).connect(ac().destination);
 }
+/** @param {{ type?: BiquadFilterType, freq: number, q?: number, peak: number, dur: number, at?: number }} sound */
 function burst({ type = "lowpass", freq, q = 1, peak, dur, at = 0 }) {
   const t = ac().currentTime + at;
   const n = noise();
@@ -44,6 +55,7 @@ function burst({ type = "lowpass", freq, q = 1, peak, dur, at = 0 }) {
   n.start(t);
   n.stop(t + dur + 0.05);
 }
+/** @param {{ from: number, to: number, dur: number, peak: number, type?: OscillatorType, at?: number }} sound */
 function sweep({ from, to, dur, peak, type = "sine", at = 0 }) {
   const t = ac().currentTime + at;
   const o = ac().createOscillator();
@@ -54,9 +66,10 @@ function sweep({ from, to, dur, peak, type = "sine", at = 0 }) {
   o.start(t);
   o.stop(t + dur + 0.05);
 }
+/** @type {<A extends unknown[]>(fn: (...args: A) => void) => (...args: A) => void} */
 const safe = (fn) => (...args) => { try { fn(...args); } catch { /* sound is a bonus */ } };
 const sfx = {
-  thock: safe((at = 0) => {
+  thock: safe((/** @type {number | undefined} */ at = 0) => {
     sweep({ from: 190, to: 85, dur: 0.09, peak: 0.28, at });
     burst({ freq: 900, peak: 0.12, dur: 0.04, at });
   }),
@@ -83,8 +96,9 @@ const sfx = {
 };
 
 // Brush = soft bandpassed noise. Sandpaper = brighter noise chopped by a fast square LFO, so it sounds gritty.
+/** @type {{ n: AudioBufferSourceNode, g: GainNode, f: BiquadFilterNode, lfo: OscillatorNode | null, sand: boolean } | null} */
 let swish = null;
-const swishStart = safe((sand = false) => {
+const swishStart = safe((/** @type {boolean | undefined} */ sand = false) => {
   if (swish) return;
   const n = noise();
   n.loop = true;
@@ -114,7 +128,7 @@ const swishStart = safe((sand = false) => {
   n.start();
   swish = { n, g, f, lfo, sand };
 });
-const swishSpeed = safe((pxPerMs) => {
+const swishSpeed = safe((/** @type {number} */ pxPerMs) => {
   if (!swish) return;
   const t = ac().currentTime;
   swish.g.gain.setTargetAtTime(Math.min(swish.sand ? 0.2 : 0.13, pxPerMs * (swish.sand ? 0.08 : 0.05)), t, 0.03);
@@ -132,20 +146,25 @@ const swishStop = safe(() => {
 
 // ---------- keycap faces ----------
 const RAINBOW = ["#ff4d5e", "#ff8a3d", "#ffd23f", "#36c275", "#3fa9f5", "#8f6bff", "#ff5ca8"];
+/** @param {string} hex */
 const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** @param {string} hex @param {string} other @param {number} t */
 const mix = (hex, other, t) => {
   const a = rgbOf(hex);
   const b = rgbOf(other);
   return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
 };
+/** @param {string} hex */
 const isLight = (hex) => { const [r, g, b] = rgbOf(hex); return 0.299 * r + 0.587 * g + 0.114 * b > 150; };
 
+/** @param {string} str */
 function seededRng(str) {
   let s = [...str].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 2147483647, 7) || 7;
   return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 }
 
 
+/** @param {CanvasRenderingContext2D} g @param {number} w @param {number} h @param {PaintedKey} key */
 function drawFinish(g, w, h, { c, f }) {
   const u = Math.min(w, h);
   g.fillStyle = c;
@@ -202,6 +221,7 @@ function drawFinish(g, w, h, { c, f }) {
 }
 
 // Sanded keycap: matte raw plastic with fine scratches.
+/** @param {CanvasRenderingContext2D} g @param {number} w @param {number} h */
 function drawRaw(g, w, h) {
   const u = Math.min(w, h);
   g.fillStyle = "#d8d2c6";
@@ -220,14 +240,16 @@ function drawRaw(g, w, h) {
   }
 }
 
+/** @type {Map<string, string>} */
 const faceCache = new Map();
+/** @param {PaintedKey} key */
 function faceUrl(key) {
   if (key.img) return key.img;
   const id = `${key.c}|${key.f}`;
   if (!faceCache.has(id)) {
     const cv = document.createElement("canvas");
     cv.width = cv.height = 96;
-    drawFinish(cv.getContext("2d"), 96, 96, key);
+    drawFinish(/** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")), 96, 96, key);
     faceCache.set(id, cv.toDataURL());
   }
   return faceCache.get(id);
@@ -236,8 +258,9 @@ function faceUrl(key) {
 const KEY_BY_ID = Object.fromEntries(KEYBOARD.map((k) => [k.id, k]));
 const LETTER = /^[A-Z]$/;
 
+/** @param {HTMLElement} el @param {PaintedKey | undefined} key */
 function dressKey(el, key) {
-  const top = el.querySelector(".kc-top");
+  const top = /** @type {HTMLElement} */ (el.querySelector(".kc-top"));
   top.style.backgroundImage = key ? `url(${faceUrl(key)})` : "";
   const base = key ? (key.f === "rainbow" ? "#7b4fd6" : key.c) : null;
   el.style.setProperty("--skirt", base ? mix(base, "#000000", 0.4) : "");
@@ -245,6 +268,7 @@ function dressKey(el, key) {
   el.classList.toggle("painted", Boolean(key));
 }
 
+/** @param {string} id @param {PaintedKey | undefined} key @param {Props} props */
 function keycap(id, key, props = {}) {
   const label = KEY_BY_ID[id].label;
   const el = ui.h("button", { class: "kc", "aria-label": keyName(id), ...props },
@@ -254,6 +278,7 @@ function keycap(id, key, props = {}) {
 }
 
 // Row 2 of the grid is a thin spacer under the function row, like a real board.
+/** @template {HTMLElement} E @param {E} el @param {KeySpec} k */
 function placeKey(el, k) {
   el.style.gridColumn = `${k.x * 4 + 1} / span ${k.w * 4}`;
   el.style.gridRow = `${k.y === 0 ? 1 : k.y + 2} / span ${k.h}`;
@@ -262,17 +287,20 @@ function placeKey(el, k) {
 
 const STEMS = ["#e5484d", "#3e8ef7", "#a0703f", "#f5c518", "#2fbf71"];
 const switchEl = () => ui.h("span", { class: "switch" }, ui.h("span", { class: "stem" }));
+/** @param {HTMLElement} el @param {string} id */
 const withStem = (el, id) => {
   const n = [...id].reduce((a, ch) => a + ch.charCodeAt(0), 0);
   el.style.setProperty("--stem", STEMS[n % STEMS.length]);
   return el;
 };
+/** @param {KeySpec} k */
 const slotFor = (k) => placeKey(ui.h("div", { class: "kc bare", "aria-label": `${k.id} spot` }, withStem(switchEl(), k.id)), k);
 
 const SVG = "http://www.w3.org/2000/svg";
+/** @param {string} tag @param {Record<string, string | number>} attrs @param {Element[]} kids */
 function svgEl(tag, attrs, ...kids) {
   const el = document.createElementNS(SVG, tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
   el.append(...kids);
   return el;
 }
@@ -280,8 +308,11 @@ const puller = () => svgEl("svg", { class: "puller", viewBox: "0 0 60 110", widt
   svgEl("circle", { cx: 30, cy: 18, r: 14, fill: "none", stroke: "#d9deea", "stroke-width": 6 }),
   svgEl("path", { d: "M23 31 L13 98 L22 104 M37 31 L47 98 L38 104", fill: "none", stroke: "#d9deea", "stroke-width": 4, "stroke-linecap": "round", "stroke-linejoin": "round" }));
 
-const finishLabel = (f) => FINISHES.find((x) => x.id === f).label;
+/** @param {string} f */
+const finishLabel = (f) => /** @type {typeof FINISHES[0]} */ (FINISHES.find((x) => x.id === f)).label;
+/** @param {string} s */
 const cap1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+/** @param {string} id */
 function keyLine(id) {
   if (LETTER.test(id)) { const w = keyWord(id); return w ? `${id} is for ${w}!` : `${id}!`; }
   return `${cap1(keyName(id))}!`;
@@ -290,6 +321,7 @@ const save = () => ui.store.set("keyboard", keyboard);
 const paintedCount = () => KEYBOARD.filter((k) => keyboard[k.id]).length;
 
 // ---------- the shop ----------
+/** @param {KeyShopKit} ctx */
 export function keyShop(ctx) {
   ui = ctx;
   keyboard ??= loadKeyboard(ui.store.get("keyboard", {}));
@@ -315,6 +347,7 @@ function missionCard() {
       : ui.h("button", { class: "say", onclick: () => ui.speak(m.text) }, "🔊 Hear it"));
 }
 
+/** @param {HTMLElement[]} keys */
 function caseEl(keys, extra = "") {
   return ui.h("div", { class: `kb${lights ? " rgb" : ""}${extra}` },
     ui.h("span", { class: "screw tl" }), ui.h("span", { class: "screw tr" }),
@@ -324,6 +357,7 @@ function caseEl(keys, extra = "") {
 
 function shop() {
   let busy = false;
+  /** @type {Record<string, HTMLElement>} */
   const keys = {};
   const bench = ui.h("div", { class: "bench" });
   const mCard = missionCard();
@@ -351,7 +385,7 @@ function shop() {
     try {
       ui.store.set("keyGallery", next);
     } catch {
-      doneCard.append(ui.h("div", { class: "sub" }, "The gallery is full! Ask a grown-up for help."));
+      /** @type {HTMLElement} */ (doneCard).append(ui.h("div", { class: "sub" }, "The gallery is full! Ask a grown-up for help."));
       ui.say("The gallery is full! Ask a grown-up for help.");
       return;
     }
@@ -363,6 +397,7 @@ function shop() {
     ui.celebrate("Your keyboard is in the gallery!");
   }
 
+  /** @param {string} id */
   async function pull(id) {
     busy = true;
     const k = keys[id];
@@ -373,7 +408,7 @@ function shop() {
     await anim(tool, [{ transform: "translateY(-50px)", opacity: 0 }, { transform: "translateY(0)", opacity: 1 }], 260);
     sfx.pop();
     ui.say(cap1(keyName(id)));
-    const ghost = k.cloneNode(true);
+    const ghost = /** @type {HTMLElement} */ (k.cloneNode(true));
     ghost.classList.add("ghost");
     Object.assign(ghost.style, { left: `${k.offsetLeft}px`, top: `${k.offsetTop}px`, width: `${k.offsetWidth}px`, height: `${k.offsetHeight}px`, gridColumn: "", gridRow: "" });
     board.append(ghost);
@@ -406,9 +441,11 @@ function shop() {
     k.addEventListener("click", tapSpot);
   }
 
+  /** @param {string} id @param {(newKey: PaintedKey | null) => void} done */
   function studio(id, done) {
     const spec = KEY_BY_ID[id];
-    const paints = PAINTS.some((p) => p.color === mission.color) || !mission.color ? PAINTS : [{ name: mission.colorName, color: mission.color }, ...PAINTS];
+    /** @type {{ name: string, color: string }[]} */
+    const paints = PAINTS.some((p) => p.color === mission.color) || !mission.color ? PAINTS : [{ name: /** @type {string} */ (mission.colorName), color: mission.color }, ...PAINTS];
     const start = keyboard[id] ?? { c: paints[0].color, f: "solid" };
     let brush = { c: paints.some((p) => p.color === start.c) ? start.c : paints[0].color, f: start.f };
     let phase = "sand";
@@ -422,16 +459,18 @@ function shop() {
     const makeCanvas = () => ui.h("canvas", { class: "paint-canvas", width: Math.round(CW * dpr), height: Math.round(CH * dpr) });
     const sandCv = makeCanvas();
     const cv = makeCanvas();
-    const sg = sandCv.getContext("2d", { willReadFrequently: true });
-    const g = cv.getContext("2d", { willReadFrequently: true });
+    const sg = /** @type {CanvasRenderingContext2D} */ (sandCv.getContext("2d", { willReadFrequently: true }));
+    const g = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true }));
+    /** @param {CanvasRenderingContext2D} ctx @param {(g: CanvasRenderingContext2D, w: number, h: number) => void} draw */
     const patternOf = (ctx, draw) => {
       const off = document.createElement("canvas");
       off.width = cv.width;
       off.height = cv.height;
-      draw(off.getContext("2d"), off.width, off.height);
-      return ctx.createPattern(off, "no-repeat");
+      draw(/** @type {CanvasRenderingContext2D} */ (off.getContext("2d")), off.width, off.height);
+      return /** @type {CanvasPattern} */ (ctx.createPattern(off, "no-repeat"));
     };
     const rawPattern = patternOf(sg, drawRaw);
+    /** @type {CanvasPattern} */
     let pattern;
     const makePattern = () => { pattern = patternOf(g, (c, w, h) => drawFinish(c, w, h, brush)); };
     makePattern();
@@ -441,8 +480,8 @@ function shop() {
     big.classList.add("big");
     Object.assign(big.style, { width: `${CW + 24}px`, height: `${CH + 24}px` });
     big.style.setProperty("--ar", `${CW + 24} / ${CH + 24}`);
-    big.querySelector(".kc-top").prepend(sandCv, cv);
-    big.querySelector(".kc-top").append(paper);
+    /** @type {Element} */ (big.querySelector(".kc-top")).prepend(sandCv, cv);
+    /** @type {Element} */ (big.querySelector(".kc-top")).append(paper);
 
     const meter = ui.h("div", { class: "meter" }, ui.h("span"));
     const hint = ui.h("div", { class: "bench-hint" }, "🟫 Rub with the sandpaper to make it smooth!");
@@ -450,6 +489,7 @@ function shop() {
     const doneBtn = ui.h("button", { class: "next finish-btn", hidden: true, onclick: () => complete() }, "✅ Done! Put it on");
     const paintTools = ui.h("div", { class: "paint-tools", hidden: true });
 
+    /** @param {CanvasRenderingContext2D} ctx @param {HTMLCanvasElement} canvas */
     const coverage = (ctx, canvas) => {
       const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       let hit = 0, all = 0;
@@ -464,14 +504,16 @@ function shop() {
     };
     // The meter only shows progress; he decides when each step is done.
     const updateMeter = () => {
-      const [ctx, canvas] = phase === "sand" ? [sg, sandCv] : [g, cv];
+      const [ctx, canvas] = /** @type {[CanvasRenderingContext2D, HTMLCanvasElement]} */ (phase === "sand" ? [sg, sandCv] : [g, cv]);
       const amount = coverage(ctx, canvas);
-      meter.firstChild.style.width = `${Math.round(amount * 100)}%`;
+      /** @type {HTMLElement} */ (meter.firstChild).style.width = `${Math.round(amount * 100)}%`;
       if (phase === "sand") sandBtn.hidden = amount < 0.15;
       else doneBtn.hidden = !usedPaint;
     };
 
+    /** @type {(e: PointerEvent) => [x: number, y: number]} */
     const local = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * (cv.width / r.width), (e.clientY - r.top) * (cv.height / r.height)]; };
+    /** @param {number} x @param {number} y */
     const splat = (x, y) => {
       g.fillStyle = pattern;
       g.beginPath(); g.arc(x, y, 20 * dpr, 0, Math.PI * 2); g.fill();
@@ -480,6 +522,7 @@ function shop() {
         g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, (3 + Math.random() * 6) * dpr, 0, Math.PI * 2); g.fill();
       }
     };
+    /** @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 */
     const stroke = (x0, y0, x1, y1) => {
       g.strokeStyle = pattern;
       g.lineCap = g.lineJoin = "round";
@@ -496,6 +539,7 @@ function shop() {
         g.stroke();
       }
     };
+    /** @param {number} x @param {number} y */
     const scuff = (x, y) => {
       sg.fillStyle = rawPattern;
       for (let i = 0; i < 24; i++) {
@@ -503,15 +547,17 @@ function shop() {
         sg.fillRect(x + Math.cos(a) * d - 4 * dpr, y + Math.sin(a) * d - 2 * dpr, (5 + Math.random() * 9) * dpr, (2 + Math.random() * 3) * dpr);
       }
     };
+    /** @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1 */
     const sandLine = (x0, y0, x1, y1) => {
       const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (8 * dpr)));
       for (let i = 1; i <= n; i++) scuff(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n);
     };
+    /** @param {[x: number, y: number]} point */
     const movePaper = ([x, y]) => {
       paper.style.transform = `translate(${x / dpr - 30}px, ${y / dpr - 24}px) rotate(${Math.sin(x / 20) * 8 - 8}deg)`;
     };
 
-    let last = null, lastT = 0, moves = 0;
+    let last = /** @type {[x: number, y: number] | null} */ (null), lastT = 0, moves = 0;
     cv.addEventListener("pointerdown", (e) => {
       if (finished) return;
       cv.setPointerCapture(e.pointerId);
@@ -567,7 +613,7 @@ function shop() {
       sfx.puff();
       const r = big.getBoundingClientRect();
       dust(r.left + r.width / 2, r.top + r.height / 2, 24, 90);
-      meter.firstChild.style.width = "0%";
+      /** @type {HTMLElement} */ (meter.firstChild).style.width = "0%";
       sandBtn.hidden = true;
       hint.textContent = "🖌️ Paint as many layers as you want! Tap ✅ Done when it looks perfect.";
       paintTools.hidden = false;
@@ -589,7 +635,7 @@ function shop() {
       const snap = document.createElement("canvas");
       snap.height = 48;
       snap.width = Math.round((48 * CW) / CH);
-      const sc = snap.getContext("2d");
+      const sc = /** @type {CanvasRenderingContext2D} */ (snap.getContext("2d"));
       sc.drawImage(sandCv, 0, 0, snap.width, snap.height);
       sc.drawImage(cv, 0, 0, snap.width, snap.height);
       const img = snap.toDataURL("image/jpeg", 0.82);
@@ -648,6 +694,7 @@ function shop() {
   else if (full) ui.say("Every key is painted! Hang it in the gallery!");
 }
 
+/** @param {Element} el */
 function sparkles(el) {
   const r = el.getBoundingClientRect();
   for (let i = 0; i < 14; i++) {
@@ -662,6 +709,7 @@ function sparkles(el) {
   }
 }
 
+/** @param {number} x @param {number} y @param {number} n */
 function dust(x, y, n, spread = 30) {
   for (let i = 0; i < n; i++) {
     const d = ui.h("span", { class: "dust" });
@@ -698,6 +746,7 @@ function galleryScreen(newest = -1) {
 }
 
 // ---------- pop them all: keys scatter, he puts the letters back A to Z ----------
+/** @param {Record<string, HTMLElement>} keys */
 async function popAll(keys) {
   const ids = Object.keys(keys);
   const gap = reduced() ? 0 : 14;
@@ -713,12 +762,14 @@ async function popAll(keys) {
 function rebuild() {
   const order = KEYBOARD.filter((k) => LETTER.test(k.id)).map((k) => k.id).sort();
   let next = 0;
+  /** @type {Record<string, HTMLElement>} */
   const slots = Object.fromEntries(KEYBOARD.map((k) => [k.id, slotFor(k)]));
   const prompt = ui.h("div", { class: "prompt" });
   const ask = () => { prompt.textContent = `Find ${order[next]}!`; };
   const board = caseEl(Object.values(slots));
   const scroller = ui.h("div", { class: "kb-scroll" }, board);
 
+  /** @param {string} id @param {() => void} onclick */
   const drop = (id, onclick) => {
     const placed = placeKey(keycap(id, keyboard[id], { onclick }), KEY_BY_ID[id]);
     slots[id].replaceWith(placed);
@@ -726,12 +777,14 @@ function rebuild() {
     return anim(placed, [{ transform: "translateY(-50px) scale(1.2)", opacity: 0 }, { transform: "translateY(3px)", opacity: 1, offset: 0.8 }, { transform: "none", opacity: 1 }], 260, "ease-in");
   };
 
+  /** @param {Element} el @param {string} line */
   const wiggle = (el, line) => {
     sfx.oops();
     anim(el, [{ transform: "rotate(0)" }, { transform: "rotate(-10deg)" }, { transform: "rotate(10deg)" }, { transform: "rotate(0)" }], 360);
     ui.say(`${line} Find ${order[next]}!`);
   };
 
+  /** @param {string} l */
   const place = async (l) => {
     trayCaps[l].classList.add("used");
     slots[l].scrollIntoView({ block: "nearest", inline: "center", behavior: reduced() ? "auto" : "smooth" });
@@ -765,6 +818,7 @@ function rebuild() {
     });
   }
 
+  /** @type {Record<string, HTMLElement>} */
   const trayCaps = Object.fromEntries(order.map((l) => [l, keycap(l, keyboard[l], {
     onclick: () => {
       if (trayCaps[l].classList.contains("used")) return;

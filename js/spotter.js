@@ -1,3 +1,5 @@
+/** @import { Kit } from "../types/kit.js" */
+/** @import { SpotRound, SpotType } from "../types/game.js" */
 import { STATES } from "./data.js";
 import { makeSpotRound, spotTap, spotPrompt, spotMissLine, spotDoneLine } from "./spotter-logic.js";
 
@@ -13,12 +15,16 @@ const CSS = `
 .us-chip.spot-miss { background: #5a2a38 !important; }
 `;
 
+/** @type {[mode: SpotType, label: string][]} */
 const TABS = [["state", "📍 Find it"], ["letter", "🔤 Letters"], ["store", "🛒 Stores"]];
 const TITLE = "State Spotter 📍";
 const HINT_AFTER = 3;
+/** @type {SpotType} */
 let mode = "state";
+/** @type {Kit} */
 let ui;
 
+/** @param {string} c */
 const nameOf = (c) => STATES[c];
 
 function addStyle() {
@@ -26,17 +32,22 @@ function addStyle() {
   document.head.append(Object.assign(document.createElement("style"), { id: "spotter-css", textContent: CSS }));
 }
 
+/** @param {Kit} kit */
 export function spotter(kit) {
   ui = kit;
   addStyle();
   play(makeSpotRound(Math.random, mode));
 }
 
+/** @param {SpotRound} round */
 function play(round) {
   const { h, screen, say, speak, celebrate, boop, tone, stateMap, brandText, COLORS } = ui;
+  /** @type {Set<string>} */
   const found = new Set();
   let misses = 0;
+  /** @type {string | null} */
   let missed = null;
+  /** @type {string | null} */
   let hint = null;
   const color = round.type === "store" ? round.store.color : "var(--green)";
   const prompt = spotPrompt(round);
@@ -56,6 +67,7 @@ function play(round) {
     onTap: tap,
   }));
 
+  /** @param {string} code */
   function tap(code) {
     if (found.size === round.targets.length) { speak(nameOf(code)); return; }
     const what = spotTap(round, found, code);
@@ -64,7 +76,7 @@ function play(round) {
       misses += 1;
       missed = code;
       boop();
-      if (misses >= HINT_AFTER && !hint) hint = round.targets.find((c) => !found.has(c));
+      if (misses >= HINT_AFTER && !hint) hint = /** @type {string} */ (round.targets.find((c) => !found.has(c)));
       drawMap();
       say(hint && misses === HINT_AFTER ? `${spotMissLine(round, code)} Look for the white outline!` : spotMissLine(round, code));
       return;
